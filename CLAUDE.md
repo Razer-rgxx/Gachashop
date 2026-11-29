@@ -12,5 +12,7 @@ Godot 4.6 모바일 게임 「뽑기방」(가제). 기획과 계획은 [docs/GD
 - 게임 규칙은 `scripts/core/`의 노드 없는 RefCounted(`ShopRules`가 중심)에 두고 화면은 신호와 상태를 받아 그린다. 고정 틱 30Hz, 랜덤은 시드 있는 `ShopRules.rng` 하나(전역 randf 금지), `state_hash()`로 결정성을 테스트한다. 꾸밈 랜덤은 화면 쪽에 따로.
 - 수치는 코드에 박지 않는다: `data/shop.tres`(ShopData), `data/prizes/*.tres`(PrizeData).
 - 테스트는 `tests/run_all.gd`(애드온 없이 `extends SceneTree`): `godot --headless --path . -s tests/run_all.gd`.
-- 화면 손맛·UI는 `templates/`(Tpl…, templates/README.md)를 먼저 쓴다. 조이스틱·버튼·격자 바닥은 `scripts/`의 베이스플레이트 것.
-- 세로 720×1280, Mobile 렌더러(웹은 호환). 종소리·올라가는 삐 소리 금지, 큰 연출 위에 글자 금지, AI 생성 에셋 금지.
+- **2D 픽셀**: 화면 360 × 640(stretch viewport, 정수배, 가까운 이웃 필터), 호환 렌더러. 픽셀이 어긋나지 않게 좌표는 정수로 그린다. 자리는 `ShopLayout`.
+- 글꼴은 갈무리(`assets/fonts/`, OFL, 안티앨리어싱 끔). 크기는 12 또는 24(Galmuri11), 15(Galmuri14)만 쓴다.
+- 화면 손맛·UI는 `templates/`(Tpl…)를 먼저 쓴다(3D용 것은 쓰지 않는다). `scenes/baseplate.tscn`은 처음 받은 3D 시작 판(게임에서는 안 쓴다).
+- 종소리·올라가는 삐 소리 금지, 큰 연출 위에 글자 금지, AI 생성 에셋 금지. 에셋을 넣으면 `CREDITS.md`에 적는다.

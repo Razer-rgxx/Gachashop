@@ -1,0 +1,73 @@
+class_name Machine2D
+extends Node2D
+## 뽑기 기계(픽셀 도형). position = 받침 아래 가운데. 붉은 받침, 동전 구멍, 손잡이(돌리면 돈다), 유리 통 속 경품 공(등급 색, 보물은 반짝).
+
+const BODY := Color8(170, 46, 40)
+const BODY_DARK := Color8(118, 30, 28)
+const GOLD := Color8(222, 176, 82)
+
+var rules: ShopRules
+var _spin: float = 0.0
+var _angle: float = 0.0
+var _t: float = 0.0
+var _balls: Array = []   # [위치, 색, 반지름, 보물]
+var _sig: String = ""
+
+
+func spin() -> void:
+	_spin = 1.0
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _spin > 0.0:
+		_spin = maxf(0.0, _spin - delta * 1.8)
+		_angle += delta * 10.0 * _spin
+	if rules and str(rules.stock) != _sig:
+		_sig = str(rules.stock)
+		_layout()
+	queue_redraw()
+
+
+## 공 자리: 좋은 등급이 위로. 꾸밈 랜덤(시드 고정)으로 통 안에 흩는다.
+func _layout() -> void:
+	_balls.clear()
+	var items: Array = rules.stock.duplicate()
+	items.sort_custom(func(a: StringName, b: StringName) -> bool: return (rules.prizes[a] as PrizeData).grade < (rules.prizes[b] as PrizeData).grade)
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for i in items.size():
+		var p: PrizeData = rules.prizes[items[i]]
+		var k: float = float(i) / maxf(1.0, float(items.size() - 1))
+		var y: float = lerpf(-62.0, -96.0, k) + r.randf_range(-3, 3)
+		var half: float = sqrt(maxf(0.0, 30.0 * 30.0 - pow(y + 86.0, 2.0))) - 6.0
+		var x: float = r.randf_range(-half, half)
+		_balls.append([Vector2(roundf(x), roundf(y)), rules.data.grade_colors[p.grade], 4.0 + p.grade * 0.6, p.treasure])
+
+
+func _draw() -> void:
+	draw_rect(Rect2(-34, -4, 72, 8), Color(0, 0, 0, 0.35))   # 그림자
+	# 받침
+	draw_rect(Rect2(-30, -48, 60, 48), BODY_DARK)
+	draw_rect(Rect2(-28, -48, 56, 44), BODY)
+	draw_rect(Rect2(-30, -52, 60, 6), GOLD)
+	draw_rect(Rect2(-12, -16, 24, 12), Color8(40, 18, 18))   # 경품 나오는 구멍
+	draw_rect(Rect2(16, -40, 6, 3), Color8(40, 18, 18))      # 동전 구멍
+	# 손잡이
+	var hc := Vector2(-12, -32)
+	draw_circle(hc, 7.0, GOLD)
+	draw_set_transform(hc, _angle)
+	draw_rect(Rect2(-9, -1.5, 18, 3), Color8(150, 110, 50))
+	draw_set_transform(Vector2.ZERO)
+	# 유리 통
+	var c := Vector2(0, -84)
+	draw_circle(c, 32.0, Color(0.75, 0.85, 1.0, 0.12))
+	for b in _balls:
+		var col: Color = b[1]
+		if b[3]:   # 보물은 천천히 반짝인다
+			col = col.lightened(0.25 + 0.25 * sin(_t * 3.0))
+		draw_circle(c + Vector2(0, 86) + (b[0] as Vector2), b[2], col)
+		draw_rect(Rect2(c + Vector2(0, 86) + (b[0] as Vector2) + Vector2(-2, -3), Vector2(2, 2)), Color(1, 1, 1, 0.6))
+	draw_arc(c, 32.0, 0, TAU, 40, Color(0.85, 0.92, 1.0, 0.55), 2.0)
+	draw_arc(c + Vector2(-10, -10), 16.0, PI * 1.05, PI * 1.45, 8, Color(1, 1, 1, 0.7), 2.0)   # 유리 빛
+	draw_rect(Rect2(-8, -120, 16, 6), GOLD)   # 꼭지
