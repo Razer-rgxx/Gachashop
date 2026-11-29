@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/story_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+regular = "골목 끝 김 영감"
+lines = PackedStringArray("손주 녀석이 구슬을 좋아하는데… 별똥 구슬 하나 구할 수 있나?", "손주가 이번엔 팽이를 갖고 싶대. 멈추지 않는다는 그거 말이야.", "내 젊을 적 바다 냄새가 그립구먼. 소라 하나만 구해 주게.")
+thanks = PackedStringArray("허허, 손주가 좋아하겠어.", "녀석이 하루 종일 돌리고 있다네.", "…파도 소리가 나는군. 고맙네, 이건 내가 아끼던 걸세.")
+wants = PackedStringArray("marble", "top", "conch")
+rewards = PackedInt32Array(6, 15, 40)
+gift = &"inkstone"

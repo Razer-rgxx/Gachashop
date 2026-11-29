@@ -9,3 +9,4 @@ display_name = "거꾸로 가는 시계"
 grade = 3
 cost = 9
 treasure = false
+series = &"odd"

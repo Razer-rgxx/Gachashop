@@ -5,6 +5,9 @@ extends RefCounted
 var shop: ShopData
 var prizes: Array[PrizeData] = []
 var upgrades: Array[UpgradeData] = []
+var series: Array = []
+var events: Array = []
+var stories: Array = []
 
 
 static func load_default() -> GameData:
@@ -27,8 +30,24 @@ static func load_default() -> GameData:
 	up.sort()
 	for n2 in up:
 		g.upgrades.append(load("res://data/upgrades/" + n2) as UpgradeData)
+	g.series = _load_dir("res://data/series")
+	g.events = _load_dir("res://data/events")
+	g.stories = _load_dir("res://data/stories")
 	return g
 
 
+static func _load_dir(path: String) -> Array:
+	var names: Array = []
+	for f in DirAccess.open(path).get_files():
+		var n: String = f.trim_suffix(".remap")
+		if n.ends_with(".tres"):
+			names.append(n)
+	names.sort()
+	var out: Array = []
+	for n in names:
+		out.append(load(path + "/" + n))
+	return out
+
+
 func new_rules(seed_value: int = 1) -> ShopRules:
-	return ShopRules.new(shop, prizes, seed_value, upgrades)
+	return ShopRules.new(shop, prizes, seed_value, upgrades, {"series": series, "events": events, "stories": stories})

@@ -40,6 +40,8 @@ func setup(customer: Customer, hope_start: float) -> void:
 	_skin = [Color8(236, 196, 160), Color8(210, 160, 120), Color8(170, 120, 90)][r.randi() % 3]
 	if c.kind == Customer.Kind.INSPECTOR:
 		_coat = Color8(24, 24, 28)
+	if c.vip:   # 유명인: 흰 정장
+		_coat = Color8(230, 226, 214)
 	_fx_rng.seed = c.id
 
 
@@ -167,6 +169,10 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2(0, hy + 7) + o, Vector2(1, 1)), eye)
 			draw_rect(Rect2(Vector2(1, hy + 8) + o, Vector2(2, 1)), eye)
 			draw_rect(Rect2(Vector2(3, hy + 7) + o, Vector2(1, 1)), eye)
+	if c.vip:   # 검은 선글라스와 금빛 모자
+		draw_rect(Rect2(Vector2(-1, hy + 3) + o, Vector2(6, 2)), Color8(16, 16, 18))
+		draw_rect(Rect2(Vector2(-6, hy - 3) + o, Vector2(12, 3)), Color8(222, 176, 82))
+		draw_rect(Rect2(Vector2(-4, hy - 8) + o, Vector2(8, 5)), Color8(222, 176, 82))
 	if c.kind == Customer.Kind.INSPECTOR:
 		draw_rect(Rect2(Vector2(-7, hy - 4) + o, Vector2(14, 3)), Color8(16, 16, 18))
 		draw_rect(Rect2(Vector2(-5, hy - 10) + o, Vector2(10, 7)), Color8(16, 16, 18))

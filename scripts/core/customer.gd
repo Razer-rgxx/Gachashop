@@ -17,4 +17,5 @@ var got: Array[StringName] = []
 var cheated: float = 0.0    ## 꽝마다 쌓는 "속은 느낌"(실제가 표지판보다 짠 몫)
 var mood: int = 0           ## 떠날 때: 1 기분 좋음, -1 화남, 0 그저 그럼
 var regular_name: String = ""
-var machine: int = -1       ## 돌리는 기계 번호(없으면 -1)
+var machine: int = -1
+var vip: bool = false        ## 유명인(사건)       ## 돌리는 기계 번호(없으면 -1)

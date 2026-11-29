@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rival"
+display_name = "맞은편 경쟁 가게 개업"
+desc = "손님이 줄고 값에 민감하다"
+weight = 0.9
+arrive_mult = 0.75
+cheap_mult = 2.5

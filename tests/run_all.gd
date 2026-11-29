@@ -35,6 +35,10 @@ func _init() -> void:
 	_flyer_showcase()
 	_auction()
 	_day_lengths()
+	_events()
+	_collection()
+	_store_rotation()
+	_requests()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -48,7 +52,16 @@ func _day(r: ShopRules) -> void:
 
 
 func _data() -> void:
-	check(d.prizes.size() == 17, "경품 17종(경매 보물 둘)")
+	check(d.prizes.size() == 27, "경품 27종(경매 보물 둘 포함)")
+	for p in d.prizes:
+		check(p.treasure == (p.series == &""), "보물만 시리즈가 없다: " + p.display_name)
+	for sd in d.series:
+		check(d.new_rules().series_items((sd as SeriesData).id).size() in [5, 6], "시리즈마다 다섯이나 여섯: " + (sd as SeriesData).display_name)
+	for st in d.stories:
+		var S: StoryData = st
+		check(d.shop.regular_names.has(S.regular) and S.wants.size() == 3 and S.lines.size() == 3 and S.thanks.size() == 3 and S.rewards.size() == 3, "단골 이야기 세 장: " + S.regular)
+		for w in S.wants:
+			check(d.new_rules().prizes.has(StringName(w)), "부탁 경품이 표에 있다: " + w)
 	var t: int = 0
 	for p in d.prizes:
 		t += 1 if p.treasure else 0
@@ -377,3 +390,115 @@ func _day_lengths() -> void:
 		r.step()
 		n += 1
 	check(absf(float(n) * r.dt - d.shop.day_length) < 0.1, "둘째 날부터 %.0f초" % d.shop.day_length)
+
+
+func _events() -> void:
+	var r := d.new_rules(3)
+	r.start_day()
+	check(r.event == null, "첫날은 사건이 없다")
+	var seen: Dictionary = {}
+	for s2 in 60:
+		var x := d.new_rules(900 + s2)
+		x.day = 2
+		x.start_day()
+		if x.event:
+			seen[x.event.id] = true
+	check(seen.size() >= 6, "여러 사건이 나온다(%d종)" % seen.size())
+	var a := d.new_rules(7)
+	a.day = 2
+	var base: float = a.arrive_rate()
+	a.event = _event(&"festival")
+	check(a.arrive_rate() > base * 1.5, "축제엔 손님이 많다")
+	a.event = _event(&"wholesale")
+	check(a.price_of(&"watch") == 6, "도매상 할인 날 9원 → 6원")
+	var t := d.new_rules(8)
+	t.day = 2
+	t.start_day()
+	t.event = _event(&"thief")
+	t._thief_at = 1.0
+	var stolen: Array = []
+	t.thief_struck.connect(func(id: StringName) -> void: stolen.append(id))
+	var n0: int = t.stock.size()
+	for i in 40:
+		t.step()
+	check(stolen.size() == 1 and t.stock.size() <= n0 - 1, "좀도둑이 기계에서 하나 훔친다")
+	var v := d.new_rules(9)
+	v.day = 2
+	v.start_day()
+	v.event = _event(&"celebrity")
+	v._vip_at = 0.5
+	for i in 30:
+		v.step()
+	var vip: bool = false
+	for c in v.customers:
+		vip = vip or c.vip
+	check(vip, "유명인이 온다")
+
+
+func _event(id: StringName) -> EventData:
+	for e in d.events:
+		if (e as EventData).id == id:
+			return e
+	return null
+
+
+func _collection() -> void:
+	var r := d.new_rules(4)
+	check(r.collected.has(&"marble") and not r.collected.has(&"conch"), "도감: 처음 가진 것만")
+	check(r.series_bonus(&"hope") == 0.0, "다 모으기 전엔 보너스 없음")
+	var done: Array = []
+	r.series_completed.connect(func(sd: SeriesData) -> void: done.append(sd.id))
+	r.money = 1000
+	r.buy(&"tin_robot")   # 골목 장난감: 구슬·바람개비·피리·팽이·쥐는 처음부터 있다
+	check(done == [&"toys"] and r.series_bonus(&"hope") > 0.0, "시리즈를 다 모으면 알리고 보너스")
+	var c := r._new_customer(Customer.Kind.GUEST)
+	check(c.hope >= d.shop.hope_start + 1.4, "골목 장난감 보너스: 손님 기대")
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(r.to_dict()))
+	var b := d.new_rules(5)
+	b.from_dict(dd)
+	check(b.collected.size() == r.collected.size(), "도감은 저장된다")
+
+
+func _store_rotation() -> void:
+	var r := d.new_rules(6)
+	r._roll_store()
+	var cheap: int = 0
+	for id in r.store_today:
+		cheap += 1 if (r.prizes[id] as PrizeData).grade == 1 else 0
+	check(r.store_today.size() == 6 and cheap >= 2, "밤 상점은 6종, 싼 것 둘은 꼭")
+	r.money = 1000
+	var out: StringName = &""
+	for id in r.prizes:
+		var p: PrizeData = r.prizes[id]
+		if not p.treasure and not p.auction_only and not r.store_today.has(id):
+			out = id
+			break
+	check(not r.buy(out), "오늘 상점에 없는 것은 못 산다")
+	check(r.buy(r.store_today[0]), "오늘 상점에 있는 것은 산다")
+
+
+func _requests() -> void:
+	var r := d.new_rules(10)
+	var made: Array = []
+	var done: Array = []
+	r.request_made.connect(func(n: String, id: StringName, _l: String) -> void: made.append([n, id]))
+	r.request_done.connect(func(n: String, _l: String, g: StringName) -> void: done.append([n, g]))
+	var nm: String = "꼬마 민지"
+	r._maybe_request(nm)
+	check(made.size() == 1 and r.requests[nm] == &"mouse", "단골이 오면 부탁한다")
+	r._maybe_request(nm)
+	check(made.size() == 1, "부탁 중이면 또 안 한다")
+	var m0: int = r.money
+	check(r.deliver(nm) and r.money == m0 + 8 and int(r.story[nm]) == 1, "건네면 돈을 받고 다음 장")
+	check(not r.deliver(nm), "부탁이 없으면 못 건넨다")
+	for w in [&"firefly_jar", &"moon_shard"]:
+		r.owned.append(w)
+		r._maybe_request(nm)
+		r.deliver(nm)
+	check(int(r.story[nm]) == 3 and done[-1][1] == &"comet_feather" and r.owned.has(&"comet_feather"), "마지막 장은 선물")
+	r._maybe_request(nm)
+	check(not r.requests.has(nm), "이야기가 끝나면 부탁이 없다")
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(r.to_dict()))
+	var b := d.new_rules(11)
+	b.from_dict(dd)
+	check(int(b.story.get(nm, 0)) == 3, "이야기 진행은 저장된다")

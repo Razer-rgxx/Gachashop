@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"festival"
+display_name = "골목 축제"
+desc = "손님이 몰리고 지갑이 두둑하다"
+weight = 0.8
+arrive_mult = 1.8
+budget_mult = 1.3

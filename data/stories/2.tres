@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/story_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+regular = "늘 지각하는 회사원"
+lines = PackedStringArray("시계가 늘 늦어서… 거꾸로 가는 시계라도 있으면.", "출근길에 들을 소리… 오르골 같은 거요.", "이름 없는 문의 열쇠라니, 회사 탈출구 같네요.")
+thanks = PackedStringArray("…왜인지 지각을 안 했어요.", "덕분에 출근길이 조용해졌어요.", "저 회사 그만뒀어요. 이건 감사의 표시예요.")
+wants = PackedStringArray("watch", "musicbox", "keyring")
+rewards = PackedInt32Array(25, 25, 30)
+gift = &"ghost_lantern"

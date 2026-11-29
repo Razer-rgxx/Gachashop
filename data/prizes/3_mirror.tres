@@ -9,3 +9,4 @@ display_name = "남의 얼굴 손거울"
 grade = 3
 cost = 9
 treasure = false
+series = &"odd"

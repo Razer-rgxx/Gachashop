@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/story_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+regular = "자칭 행운아"
+lines = PackedStringArray("난 운이 좋거든. 가라앉은 왕국 금화 하나 줘 봐.", "천년 잠든 호박, 내 행운의 부적이 될 거야.", "마지막이다. 달 조각. 이걸로 내 운을 시험하지.")
+thanks = PackedStringArray("봐, 운이 좋다니까!", "…좀 무섭게 생겼네.", "운이 다했군. 이건 진짜 행운의 물건이야, 가져.")
+wants = PackedStringArray("coin", "amber", "moon_shard")
+rewards = PackedInt32Array(60, 60, 40)
+gift = &"mermaid_comb"

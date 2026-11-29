@@ -9,3 +9,4 @@ display_name = "천년 잠든 호박"
 grade = 4
 cost = 25
 treasure = false
+series = &"sky"

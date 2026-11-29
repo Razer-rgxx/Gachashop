@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/story_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+regular = "꼬마 민지"
+lines = PackedStringArray("저기요… 태엽 쥐 있어요? 밤에 달린대요!", "반딧불이 든 병! 불 끄고 보고 싶어요!", "달 조각 진짜 있어요? 엄마한테 보여 줄래요.")
+thanks = PackedStringArray("와아! 진짜 달려요!", "방이 별밭 같아요!", "아저씨 최고예요! 이거 제 보물인데 줄게요.")
+wants = PackedStringArray("mouse", "firefly_jar", "moon_shard")
+rewards = PackedInt32Array(8, 8, 45)
+gift = &"comet_feather"

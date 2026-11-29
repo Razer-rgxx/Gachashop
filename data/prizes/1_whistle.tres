@@ -9,3 +9,4 @@ display_name = "고양이 부르는 피리"
 grade = 1
 cost = 1
 treasure = false
+series = &"toys"

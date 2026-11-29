@@ -9,3 +9,4 @@ display_name = "서풍 바람개비"
 grade = 1
 cost = 1
 treasure = false
+series = &"toys"

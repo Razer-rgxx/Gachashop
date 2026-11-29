@@ -16,6 +16,15 @@ signal day_ended()
 signal reputation_changed(delta: float, reason: StringName)
 ## 단골이 들어왔다(이름이 있다).
 signal regular_arrived(c: Customer)
+## 오늘의 사건(아침, 없으면 null)
+signal event_started(e: EventData)
+## 좀도둑이 기계에서 경품을 훔쳤다
+signal thief_struck(prize: StringName)
+## 단골이 부탁했다 / 부탁을 들어줬다
+signal request_made(name: String, prize: StringName, line: String)
+signal request_done(name: String, line: String, gift: StringName)
+## 시리즈를 다 모았다
+signal series_completed(s: SeriesData)
 
 const TICK: float = 1.0 / 30.0
 const JACKPOT_GRADE: int = 3
@@ -45,6 +54,16 @@ var upgrades: Dictionary = {}        ## id → 단계(가게 키우기)
 var showcase: Array[StringName] = [] ## 보물 진열장(기계 밖, 잃지 않는다)
 var flyer_today: bool = false        ## 오늘 전단지를 돌렸다(하루 사이에 사고, 그날 끝나면 사라진다)
 var flyer_next: bool = false
+var series_defs: Array = []          ## SeriesData
+var event_defs: Array = []           ## EventData
+var story_defs: Dictionary = {}      ## 단골 이름 → StoryData
+var event: EventData = null          ## 오늘의 사건(첫날은 없다)
+var collected: Dictionary = {}       ## 한 번이라도 가져 본 경품 id → true(도감)
+var store_today: Array[StringName] = []   ## 오늘 밤 상점에 나온 경품(비면 다 판다)
+var story: Dictionary = {}           ## 단골 이름 → 끝낸 장 수(0~3)
+var requests: Dictionary = {}        ## 단골 이름 → 지금 부탁한 경품 id
+var _thief_at: float = -1.0
+var _vip_at: float = -1.0
 var inspector_at: float = -1.0       ## 오늘 검사관이 들어올 시각(없으면 -1)
 var stats: Dictionary = {}           ## 오늘: rolls, income, jackpots, angry, happy, lost
 
@@ -53,8 +72,12 @@ var _arrive_acc: float = 0.0
 var _regulars_today: Array[String] = []
 
 
-func _init(d: ShopData, prize_list: Array, seed_value: int = 1, upgrade_list: Array = []) -> void:
+func _init(d: ShopData, prize_list: Array, seed_value: int = 1, upgrade_list: Array = [], extras: Dictionary = {}) -> void:
 	data = d
+	series_defs = extras.get("series", [])
+	event_defs = extras.get("events", [])
+	for st in extras.get("stories", []):
+		story_defs[(st as StoryData).regular] = st
 	for u in upgrade_list:
 		upgrade_defs[(u as UpgradeData).id] = u
 	for p in prize_list:
@@ -67,6 +90,142 @@ func _init(d: ShopData, prize_list: Array, seed_value: int = 1, upgrade_list: Ar
 		stock.append(StringName(id))
 	for id in d.start_owned:
 		owned.append(StringName(id))
+	note_collected()
+
+
+## 아침의 사건: 첫날은 없고, 그다음은 무게대로 하나.
+func _roll_event() -> void:
+	event = null
+	_thief_at = -1.0
+	_vip_at = -1.0
+	if day < 2 or event_defs.is_empty():
+		event_started.emit(null)
+		return
+	var total: float = 0.0
+	for e in event_defs:
+		total += (e as EventData).weight
+	var r: float = rng.randf() * total
+	for e in event_defs:
+		r -= (e as EventData).weight
+		if r <= 0.0:
+			event = e
+			break
+	if event == null:
+		event = event_defs[-1]
+	if event.special == &"thief":
+		_thief_at = rng.randf_range(day_length() * 0.3, day_length() * 0.7)
+	elif event.special == &"celebrity":
+		_vip_at = rng.randf_range(day_length() * 0.15, day_length() * 0.5)
+	event_started.emit(event)
+
+
+func _ev(field: StringName, base: float) -> float:
+	return float(event.get(field)) if event else base
+
+
+# ---------------------------------------------------------------- 도감·시리즈
+
+## 지금 가진 것(창고·기계·진열장)을 도감에 적는다. 새로 다 모은 시리즈를 알린다.
+func note_collected() -> void:
+	var before: Array = completed_series()
+	for id in owned + stock + showcase:
+		collected[id] = true
+	for sd in completed_series():
+		if not before.has(sd):
+			series_completed.emit(sd)
+
+
+func series_items(sid: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in prizes:
+		if (prizes[id] as PrizeData).series == sid:
+			out.append(id)
+	out.sort()
+	return out
+
+
+func completed_series() -> Array:
+	var out: Array = []
+	for sd in series_defs:
+		var items := series_items((sd as SeriesData).id)
+		var all: bool = not items.is_empty()
+		for id in items:
+			all = all and collected.has(id)
+		if all:
+			out.append(sd)
+	return out
+
+
+## 다 모은 시리즈의 보너스 합(kind: hope, jackpot_rep, arrive, budget).
+func series_bonus(kind: StringName) -> float:
+	var v: float = 0.0
+	for sd in completed_series():
+		if (sd as SeriesData).bonus == kind:
+			v += (sd as SeriesData).value
+	return v
+
+
+# ---------------------------------------------------------------- 단골 부탁
+
+## 단골이 들어왔을 때: 이야기가 남았고 부탁 중이 아니면 다음 장의 부탁을 한다.
+func _maybe_request(name: String) -> void:
+	var st: StoryData = story_defs.get(name)
+	if st == null or requests.has(name):
+		return
+	var ch: int = int(story.get(name, 0))
+	if ch >= st.wants.size():
+		return
+	requests[name] = StringName(st.wants[ch])
+	request_made.emit(name, requests[name], st.lines[ch])
+
+
+func can_deliver(name: String) -> bool:
+	return requests.has(name) and owned.has(requests[name])
+
+
+## 부탁한 경품을 창고에서 건넨다(하루 사이). 보상, 다음 장, 마지막이면 선물.
+func deliver(name: String) -> bool:
+	if not can_deliver(name):
+		return false
+	var st: StoryData = story_defs[name]
+	var ch: int = int(story.get(name, 0))
+	owned.erase(requests[name])
+	requests.erase(name)
+	money += st.rewards[ch]
+	_rep(3.0, &"request")
+	story[name] = ch + 1
+	var gift: StringName = &""
+	if ch + 1 >= st.wants.size() and st.gift != &"" and prizes.has(st.gift):
+		gift = st.gift
+		owned.append(gift)
+		note_collected()
+	request_done.emit(name, st.thanks[ch], gift)
+	return true
+
+
+## 오늘 밤 상점에 나올 경품 6종(싼 것 둘은 꼭).
+func _roll_store() -> void:
+	store_today.clear()
+	var cheap: Array = []
+	var rest: Array = []
+	for id in prizes:
+		var p: PrizeData = prizes[id]
+		if p.treasure or p.auction_only:
+			continue
+		(cheap if p.grade == 1 else rest).append(id)
+	cheap.sort()
+	rest.sort()
+	for i in 2:
+		if not cheap.is_empty():
+			store_today.append(cheap.pop_at(rng.randi() % cheap.size()))
+	var pool: Array = cheap + rest
+	while store_today.size() < 6 and not pool.is_empty():
+		store_today.append(pool.pop_at(rng.randi() % pool.size()))
+
+
+## 오늘 밤 상점 값(사건으로 싸질 수 있다).
+func price_of(id: StringName) -> int:
+	return maxi(1, roundi(float((prizes[id] as PrizeData).cost) * _ev(&"store_mult", 1.0)))
 
 
 ## 오늘 하루의 길이(초). 첫날은 짧다.
@@ -88,6 +247,8 @@ func start_day() -> void:
 	regulars.clear()
 	flyer_today = flyer_next
 	flyer_next = false
+	_roll_event()
+	note_collected()
 
 
 # ---------------------------------------------------------------- 사장의 조작(틱 사이)
@@ -123,10 +284,16 @@ func take(id: StringName) -> bool:
 ## 상점에서 산다(하루 사이). 보물은 살 수 없다.
 func buy(id: StringName) -> bool:
 	var p: PrizeData = prizes.get(id)
-	if p == null or p.treasure or p.auction_only or money < p.cost:
+	if p == null or p.treasure or p.auction_only:
 		return false
-	money -= p.cost
+	if not store_today.is_empty() and not store_today.has(id):
+		return false
+	var c: int = price_of(id)
+	if money < c:
+		return false
+	money -= c
 	owned.append(id)
+	note_collected()
 	return true
 
 
@@ -264,6 +431,20 @@ func step() -> void:
 		return
 	clock += dt
 	_arrive()
+	if _thief_at >= 0.0 and clock >= _thief_at:
+		_thief_at = -1.0
+		if not stock.is_empty():
+			var sorted: Array = stock.duplicate()
+			sorted.sort()
+			var id: StringName = sorted[rng.randi() % sorted.size()]
+			stock.erase(id)
+			thief_struck.emit(id)
+	if _vip_at >= 0.0 and clock >= _vip_at:
+		_vip_at = -1.0
+		var v := _new_customer(Customer.Kind.GUEST)
+		v.vip = true
+		v.budget = data.budget_max * 3
+		v.hope += 10.0
 	if inspector_at >= 0.0 and clock >= inspector_at:
 		inspector_at = -1.0
 		var ins := _new_customer(Customer.Kind.INSPECTOR)
@@ -282,10 +463,10 @@ func arrive_rate() -> float:
 	var lure: float = data.lure_per_grade[tg] if tg >= 0 else 0.4
 	if not showcase.is_empty():   # 진열장의 보물: 기계에 넣을 때의 끌림 중 일부
 		lure = maxf(lure, 1.0 + (data.lure_per_grade[5] - 1.0) * upgrade_value(&"showcase") / maxf(1.0, float(level(&"showcase"))))
-	var cheap: float = maxf(0.3, 1.0 + data.cheap_lure * float(data.start_price - price))
+	var cheap: float = maxf(0.3, 1.0 + data.cheap_lure * _ev(&"cheap_mult", 1.0) * float(data.start_price - price))
 	var lamp: float = 1.0 + upgrade_value(&"lamp")
 	var flyer: float = data.flyer_boost if flyer_today else 1.0
-	return data.arrive_base * rep_k * lure * cheap * lamp * flyer
+	return data.arrive_base * rep_k * lure * cheap * lamp * flyer * _ev(&"arrive_mult", 1.0) * (1.0 + series_bonus(&"arrive"))
 
 
 func _arrive() -> void:
@@ -300,6 +481,7 @@ func _arrive() -> void:
 		c.regular_name = _regulars_today.pop_back()
 		c.hope += 4.0
 		regular_arrived.emit(c)
+		_maybe_request(c.regular_name)
 		return
 	_arrive_acc += arrive_rate() * dt
 	if _arrive_acc >= 1.0:
@@ -313,8 +495,8 @@ func _new_customer(kind: int) -> Customer:
 	c.id = _next_id
 	_next_id += 1
 	c.kind = kind
-	c.budget = rng.randi_range(data.budget_min, data.budget_max)
-	c.hope = data.hope_start
+	c.budget = roundi(float(rng.randi_range(data.budget_min, data.budget_max)) * _ev(&"budget_mult", 1.0) * (1.0 + series_bonus(&"budget")))
+	c.hope = data.hope_start + _ev(&"hope_bonus", 0.0) + series_bonus(&"hope")
 	customers.append(c)
 	customer_arrived.emit(c)
 	return c
@@ -396,7 +578,7 @@ func _roll(c: Customer) -> void:
 	rolled.emit(c, got, id)
 	if got >= JACKPOT_GRADE:
 		stats.jackpots += 1
-		var k: float = data.regular_bonus if c.kind == Customer.Kind.REGULAR else 1.0
+		var k: float = (data.regular_bonus if c.kind == Customer.Kind.REGULAR else 1.0) * (2.0 if c.vip else 1.0) * (1.0 + series_bonus(&"jackpot_rep"))
 		_rep(data.rep_jackpot * k * (1.0 + float(got - JACKPOT_GRADE) * 0.5), &"jackpot")
 		jackpot.emit(c, got, id)
 		if (prizes[id] as PrizeData).treasure:
@@ -425,7 +607,7 @@ func _leave(c: Customer) -> void:
 	if c.best >= 2 or c.hope > data.hope_start * 0.5:
 		c.mood = 1
 		stats.happy += 1
-		_rep(data.rep_happy, &"happy")
+		_rep(data.rep_happy + (6.0 if c.vip else 0.0), &"happy")
 		if c.kind == Customer.Kind.GUEST and rng.randf() < data.regular_chance + upgrade_value(&"regulars"):
 			regulars.append(_new_regular_name())
 		elif c.kind == Customer.Kind.REGULAR:
@@ -453,7 +635,7 @@ func _inspect(c: Customer) -> void:
 
 func _rep(v: float, reason: StringName = &"") -> void:
 	var before: float = reputation
-	reputation = clampf(reputation + v, 0.0, data.rep_cap)
+	reputation = clampf(reputation + v * _ev(&"rep_mult", 1.0), 0.0, data.rep_cap)
 	if reputation != before:
 		reputation_changed.emit(reputation - before, reason)
 
@@ -483,6 +665,7 @@ func _end_day() -> void:
 		if c.state != Customer.State.GONE:
 			c.state = Customer.State.GONE
 	customers.clear()
+	_roll_store()
 	day += 1   # 먼저 올린다: 받는 쪽은 rules.day - 1이 끝난 날
 	day_ended.emit()
 
@@ -491,7 +674,7 @@ func _end_day() -> void:
 func to_dict() -> Dictionary:
 	return {"v": 1, "day": day, "money": money, "reputation": reputation, "stock": Array(stock).map(func(x): return String(x)),
 		"owned": Array(owned).map(func(x): return String(x)), "rig": Array(rig), "price": price, "regulars": Array(regulars),
-		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
+		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
 
 
 ## 저장한 것을 읽는다. 표에 없는 경품 id는 버린다(옛 저장).
@@ -508,6 +691,27 @@ func from_dict(d: Dictionary) -> void:
 		if prizes.has(StringName(id)):
 			showcase.append(StringName(id))
 	flyer_next = bool(d.get("flyer_next", false))
+	collected.clear()
+	for id in d.get("collected", []):
+		if prizes.has(StringName(id)):
+			collected[StringName(id)] = true
+	store_today.clear()
+	for id in d.get("store", []):
+		if prizes.has(StringName(id)):
+			store_today.append(StringName(id))
+	story.clear()
+	var stv: Dictionary = d.get("story", {})
+	for k in stv:
+		story[String(k)] = int(stv[k])
+	requests.clear()
+	var rq: Dictionary = d.get("requests", {})
+	for k in rq:
+		if prizes.has(StringName(rq[k])):
+			requests[String(k)] = StringName(rq[k])
+	event = null
+	for e in event_defs:
+		if String((e as EventData).id) == String(d.get("event", "")):
+			event = e
 	money = int(d.get("money", money))
 	reputation = float(d.get("reputation", reputation))
 	price = clampi(int(d.get("price", price)), data.price_min, data.price_max)
@@ -533,9 +737,16 @@ func from_dict(d: Dictionary) -> void:
 		rng.state = String(d.get("state", str(rng.state))).to_int()
 
 
+static func _str_dict(x: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in x:
+		out[String(k)] = String(x[k])
+	return out
+
+
 ## 결정성 확인용.
 func state_hash() -> int:
-	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today]
+	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today, String(event.id) if event else "", collected.size(), store_today, story, requests]
 	for c in customers:
 		parts.append([c.id, c.kind, c.state, snappedf(c.t, 0.001), c.budget, snappedf(c.hope, 0.001), c.rolls, c.best, c.machine])
 	return hash(var_to_str(parts))

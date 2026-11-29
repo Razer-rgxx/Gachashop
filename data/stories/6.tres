@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/story_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+regular = "밤 근무 간호사"
+lines = PackedStringArray("새벽에 켤 작은 불… 혼자 켜지는 등이 있다던데.", "고양이 부르는 피리요. 병원 뒤 고양이들이 보고 싶어서.", "잠든 아이의 오르골. 소아 병동에 두고 싶어요.")
+thanks = PackedStringArray("새벽이 덜 무서워졌어요.", "고양이들이 다 모였어요!", "아이들이 잘 자요. 이건 병동 아이들이 만든 거예요.")
+wants = PackedStringArray("ghost_lantern", "whistle", "musicbox")
+rewards = PackedInt32Array(60, 6, 35)
+gift = &"star_map"

@@ -11,3 +11,5 @@ extends Resource
 @export var treasure: bool = false
 ## 경매에서만 나온다(상점에서 안 판다).
 @export var auction_only: bool = false
+## 시리즈(도감 세트). 비면 없음(보물).
+@export var series: StringName = &""

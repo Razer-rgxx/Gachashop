@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/story_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+regular = "은퇴한 선장"
+lines = PackedStringArray("병 속 편지… 바다에 띄운 걸 다시 보고 싶군.", "인어의 빗이라. 젊을 때 소문만 들었지.", "등대 램프를 다시 켜 보고 싶네.")
+thanks = PackedStringArray("읽지 않아도 알 것 같군.", "그 소문, 진짜였구먼.", "불이 꺼지지 않는군. 내 마지막 항해의 기념품을 주지.")
+wants = PackedStringArray("bottle_letter", "mermaid_comb", "lighthouse_lamp")
+rewards = PackedInt32Array(6, 30, 35)
+gift = &"coin"

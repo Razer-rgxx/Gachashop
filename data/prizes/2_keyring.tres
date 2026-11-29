@@ -9,3 +9,4 @@ display_name = "이름 없는 문의 열쇠"
 grade = 2
 cost = 3
 treasure = false
+series = &"odd"

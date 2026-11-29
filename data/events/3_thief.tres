@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thief"
+display_name = "좀도둑"
+desc = "오늘 누가 기계에서 경품 하나를 훔쳐 간다"
+weight = 0.8
+special = &"thief"

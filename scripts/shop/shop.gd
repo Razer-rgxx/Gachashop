@@ -80,6 +80,19 @@ func _ready() -> void:
 	rules.reputation_changed.connect(func(dv: float, why: StringName) -> void: hud.rep.pop(dv, why))
 	rules.regular_arrived.connect(func(c: Customer) -> void: _say("단골 %s이(가) 왔다" % c.regular_name, 2.5))
 	rules.customer_arrived.connect(_on_arrived)
+	rules.event_started.connect(func(e: EventData) -> void:
+		hud.event_label.text = ("· " + e.display_name) if e else ""
+		if e:
+			get_tree().create_timer(2.8).timeout.connect(func() -> void: _say("%s · %s" % [e.display_name, e.desc], 4.0)))
+	rules.thief_struck.connect(func(id: StringName) -> void:
+		for g in _glows:
+			g.flash(Color(0.6, 0.6, 0.7), 0.5, 0.6)
+		sfx.play(&"stomp", -12.0)
+		_say("좀도둑이 %s을(를) 훔쳐 갔다!" % (rules.prizes[id] as PrizeData).display_name, 3.0))
+	rules.request_made.connect(func(nm: String, id: StringName, _line: String) -> void:
+		_say("%s의 부탁 · %s (밤 장터 부탁)" % [nm, (rules.prizes[id] as PrizeData).display_name], 3.5))
+	rules.series_completed.connect(func(sd: SeriesData) -> void:
+		_say("시리즈 완성: %s · %s" % [sd.display_name, sd.bonus_text], 4.0))
 	rules.rolled.connect(_on_rolled)
 	rules.jackpot.connect(_on_jackpot)
 	rules.customer_left.connect(_on_left)
@@ -178,6 +191,8 @@ func _on_arrived(c: Customer) -> void:
 	var v := Customer2D.new()
 	_people.add_child(v)
 	v.setup(c, rules.data.hope_start)
+	if c.vip:
+		_say("유명인이 들어왔다! 대박이 나면 평판이 크게 오른다", 3.0)
 	if c.kind == Customer.Kind.INSPECTOR:   # 규칙의 걸어오는 시간에 맞춰 천천히
 		v.speed = ShopLayout.DOOR.distance_to(ShopLayout.front_of(0, rules.machine_count())) / rules.data.inspector_walk
 	_views[c.id] = v

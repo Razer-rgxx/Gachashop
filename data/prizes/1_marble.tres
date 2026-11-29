@@ -9,3 +9,4 @@ display_name = "별똥 구슬"
 grade = 1
 cost = 1
 treasure = false
+series = &"toys"

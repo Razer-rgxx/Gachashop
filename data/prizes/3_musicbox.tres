@@ -9,3 +9,4 @@ display_name = "잠든 아이의 오르골"
 grade = 3
 cost = 9
 treasure = false
+series = &"odd"

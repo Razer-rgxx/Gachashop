@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"celebrity"
+display_name = "유명인 방문"
+desc = "돈 많은 손님이 온다. 대박이 나면 평판이 크게 오른다"
+weight = 0.6
+special = &"celebrity"

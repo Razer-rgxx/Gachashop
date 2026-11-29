@@ -28,9 +28,9 @@ func _init(r: ShopRules) -> void:
 		if p.auction_only and p.treasure:
 			if not r.owned.has(id) and not r.stock.has(id) and not r.showcase.has(id) and not r.lost_treasures.has(id):
 				treasures.append(id)
-		elif not p.treasure and p.grade == 3:
+		elif not p.treasure and not p.auction_only and p.grade == 3:
 			pool3.append(id)
-		elif not p.treasure and p.grade == 4:
+		elif not p.treasure and not p.auction_only and p.grade == 4:
 			pool4.append(id)
 	pool3.sort()
 	pool4.sort()
@@ -111,6 +111,7 @@ func _finish(me: bool) -> void:
 	if me:
 		rules.money -= current
 		rules.owned.append(prize)
+		rules.note_collected()
 		log.append("낙찰! %s · %d원" % [prize_data().display_name, current])
 	elif leader >= 0:
 		log.append("%s에게 넘어갔다" % bidders[leader].name)

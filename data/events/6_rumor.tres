@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rumor"
+display_name = "소문이 빠른 날"
+desc = "평판이 두 배로 오르내린다"
+weight = 0.8
+rep_mult = 2.0

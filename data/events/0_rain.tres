@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rain"
+display_name = "비 오는 날"
+desc = "손님이 적지만 오래 머문다"
+weight = 1.0
+arrive_mult = 0.6
+hope_bonus = 4.0

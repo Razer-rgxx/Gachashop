@@ -9,3 +9,4 @@ display_name = "밤마다 달리는 태엽 쥐"
 grade = 2
 cost = 3
 treasure = false
+series = &"toys"

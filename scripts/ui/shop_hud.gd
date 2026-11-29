@@ -16,6 +16,7 @@ var rules: ShopRules
 var band: TplNoticeBand
 var title: TplAreaTitle
 var _day: Label
+var event_label: Label
 var _money: Label
 var rep: RepGauge
 var _clock: ProgressBar
@@ -93,6 +94,8 @@ func _top() -> void:
 	v.add_child(row)
 	_day = label("", 12, GOLD)
 	row.add_child(_day)
+	event_label = label("", 12, Color8(150, 190, 235))
+	row.add_child(event_label)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
@@ -375,12 +378,12 @@ func open_day_end() -> void:
 func _tabs(box: VBoxContainer, at: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var names: Array[String] = ["상점", "경매", "가게 키우기"]
-	var fns: Array[Callable] = [open_store, open_auction, open_upgrades]
-	for i in 3:
-		var b := button(names[i])
+	var names: Array[String] = ["상점", "경매", "키우기", "부탁", "도감"]
+	var fns: Array[Callable] = [open_store, open_auction, open_upgrades, open_requests, open_collection]
+	for i in 5:
+		var b := button(names[i] + ("!" if i == 3 and _deliverable() > 0 else ""))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 30
+		b.custom_minimum_size = Vector2(0, 30)
 		if i == at:
 			b.add_theme_color_override("font_color", GOLD)
 			var st := panel_style(0.95)
@@ -405,20 +408,22 @@ func open_store() -> void:
 	box.add_theme_constant_override("separation", 4)
 	_tabs(box, 0)
 	box.add_child(label("가진 돈 %d원 · 창고 %d개 · 기계 %d개" % [rules.money, rules.owned.size(), rules.stock.size()], 12, GOLD))
-	box.add_child(label("산 경품은 창고로 간다. 경품 창에서 기계에 넣는다.", 12, MUTED))
+	box.add_child(label("오늘 밤 들어온 물건(밤마다 바뀐다). 산 경품은 창고로 간다.", 12, MUTED))
+	if rules.event and rules.event.store_mult < 1.0:
+		box.add_child(label("도매상 할인! 오늘 밤 %d%% 싸다" % roundi((1.0 - rules.event.store_mult) * 100.0), 12, Color8(120, 210, 120)))
 	var seen: Dictionary = {}
-	var list: Array = rules.prizes.values().filter(func(p: PrizeData) -> bool: return not p.treasure and not p.auction_only)
+	var list: Array = rules.prizes.values().filter(func(p: PrizeData) -> bool: return not p.treasure and not p.auction_only and (rules.store_today.is_empty() or rules.store_today.has(p.id)))
 	list.sort_custom(func(a: PrizeData, b: PrizeData) -> bool: return a.grade < b.grade or (a.grade == b.grade and String(a.id) < String(b.id)))
 	for p in list:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
-		var nm := label(p.display_name, 12, rules.data.grade_colors[p.grade])
+		var nm := label(p.display_name + ("" if rules.collected.has(p.id) else " (새것)"), 12, rules.data.grade_colors[p.grade])
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nm)
 		row.add_child(label("가진 것 %d" % (rules.owned.count(p.id) + rules.stock.count(p.id)), 12, MUTED))
-		var b := button("%d원" % p.cost)
+		var b := button("%d원" % rules.price_of(p.id))
 		b.custom_minimum_size = Vector2(64, 30)
-		b.disabled = rules.money < p.cost
+		b.disabled = rules.money < rules.price_of(p.id)
 		var pid: StringName = p.id
 		b.pressed.connect(func() -> void:
 			if rules.buy(pid):
@@ -476,6 +481,104 @@ func open_auction() -> void:
 			open_auction())
 		row.add_child(quit)
 		box.add_child(row)
+	_open_shop_button(box)
+	_open(box, "밤 장터")
+
+
+func _deliverable() -> int:
+	var n: int = 0
+	for nm in rules.requests:
+		n += 1 if rules.can_deliver(nm) else 0
+	return n
+
+
+## 부탁: 단골마다 지금 부탁한 경품. 창고에 있으면 건넨다. 이야기는 세 장.
+var _last_thanks: String = ""
+
+
+func open_requests() -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	_tabs(box, 3)
+	if _last_thanks != "":
+		var t := label(_last_thanks, 12, Color8(120, 210, 120))
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = 300
+		box.add_child(t)
+	var any: bool = false
+	for nm in rules.story_defs:
+		var st: StoryData = rules.story_defs[nm]
+		var ch: int = int(rules.story.get(nm, 0))
+		if not rules.requests.has(nm):
+			if ch > 0:
+				box.add_child(label("%s · 이야기 %d/3%s" % [nm, ch, " · 끝" if ch >= 3 else ""], 12, MUTED))
+			continue
+		any = true
+		var want: StringName = rules.requests[nm]
+		var p: PrizeData = rules.prizes[want]
+		box.add_child(label("%s · 이야기 %d/3" % [nm, ch + 1], 12, GOLD))
+		var line := label("\"" + st.lines[ch] + "\"", 12, TEXT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = 300
+		box.add_child(line)
+		var row := HBoxContainer.new()
+		var w := label("원하는 것: %s (창고 %d)" % [p.display_name, rules.owned.count(want)], 12, rules.data.grade_colors[p.grade])
+		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(w)
+		var b := button("건네기 +%d원" % st.rewards[ch])
+		b.custom_minimum_size = Vector2(96, 30)
+		b.disabled = not rules.can_deliver(nm)
+		var who: String = nm
+		b.pressed.connect(func() -> void:
+			var th: String = st.thanks[ch]
+			if rules.deliver(who):
+				_last_thanks = "%s: \"%s\"" % [who, th]
+				open_requests())
+		row.add_child(b)
+		box.add_child(row)
+	if not any:
+		box.add_child(label("지금 부탁한 단골이 없다. 단골은 가게에 올 때 부탁한다.", 12, MUTED))
+	_open_shop_button(box)
+	_open(box, "밤 장터")
+	_last_thanks = ""
+
+
+## 도감: 시리즈마다 모은 것과 보너스. 모르는 것은 ???.
+func open_collection() -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	_tabs(box, 4)
+	var done: Array = rules.completed_series()
+	for sd in rules.series_defs:
+		var S: SeriesData = sd
+		var items := rules.series_items(S.id)
+		var n: int = 0
+		for id in items:
+			n += 1 if rules.collected.has(id) else 0
+		var complete: bool = done.has(S)
+		box.add_child(label("%s  %d/%d%s" % [S.display_name, n, items.size(), "  완성!" if complete else ""], 12, GOLD if complete else TEXT))
+		box.add_child(label(("✓ " if complete else "모으면: ") + S.bonus_text, 12, Color8(120, 210, 120) if complete else MUTED))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 8)
+		for id in items:
+			var p: PrizeData = rules.prizes[id]
+			var known: bool = rules.collected.has(id)
+			var l := label(p.display_name if known else "???", 12, rules.data.grade_colors[p.grade] if known else MUTED)
+			l.custom_minimum_size.x = 150
+			grid.add_child(l)
+		box.add_child(grid)
+	var tre: Array = []
+	for id in rules.prizes:
+		if (rules.prizes[id] as PrizeData).treasure:
+			tre.append(id)
+	tre.sort()
+	box.add_child(label("가게의 보물", 12, GOLD))
+	for id in tre:
+		var p: PrizeData = rules.prizes[id]
+		var lost: bool = rules.lost_treasures.has(id)
+		var known: bool = rules.collected.has(id) or lost
+		box.add_child(label(("★ " + p.display_name if known else "???") + (" (잃음)" if lost else ""), 12, Color(0.95, 0.45, 0.35) if lost else (rules.data.grade_colors[5] if known else MUTED)))
 	_open_shop_button(box)
 	_open(box, "밤 장터")
 

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wholesale"
+display_name = "도매상 할인"
+desc = "오늘 밤 상점이 30% 싸다"
+weight = 0.8
+store_mult = 0.7
