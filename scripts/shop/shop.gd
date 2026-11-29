@@ -11,6 +11,7 @@ var _views: Dictionary = {}   # 손님 id → Customer2D
 var _acc: float = 0.0
 var _machine_glow: Glow
 var _fx: JackpotFx
+var sfx: ShopSfx
 var _shake: float = 0.0
 var _shake_rng := RandomNumberGenerator.new()   # 꾸밈용
 
@@ -19,6 +20,8 @@ func _ready() -> void:
 	TplButtonJuice.install(get_tree())
 	data = GameData.load_default()
 	rules = data.new_rules(int(Time.get_unix_time_from_system()))
+	SaveGame.load_into(rules)   # 저장이 있으면 이어 한다
+	ShopLayout.fit(get_viewport_rect().size.y)
 	RenderingServer.set_default_clear_color(Color8(16, 12, 14))
 	cam = Camera2D.new()
 	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -36,7 +39,10 @@ func _ready() -> void:
 	machine.rules = rules
 	machine.position = ShopLayout.MACHINE
 	_people.add_child(machine)
+	sfx = ShopSfx.new()
+	add_child(sfx)
 	_fx = JackpotFx.new()
+	_fx.sfx = sfx
 	_fx.machine = machine
 	_fx.people = _people
 	add_child(_fx)
@@ -44,15 +50,28 @@ func _ready() -> void:
 	hud = ShopHud.new()
 	add_child(hud)
 	hud.setup(rules)
-	hud.next_day_pressed.connect(_start_day)
+	hud.next_day_pressed.connect(func() -> void:
+		SaveGame.save(rules)
+		_start_day())
+	hud.restart_pressed.connect(func() -> void:
+		SaveGame.wipe()
+		get_tree().reload_current_scene())
+	rules.reputation_changed.connect(func(dv: float, why: StringName) -> void: hud.rep.pop(dv, why))
+	rules.regular_arrived.connect(func(c: Customer) -> void: _say("단골 %s이(가) 왔다" % c.regular_name, 2.5))
 	rules.customer_arrived.connect(_on_arrived)
 	rules.rolled.connect(_on_rolled)
 	rules.jackpot.connect(_on_jackpot)
 	rules.customer_left.connect(_on_left)
-	rules.inspector_arrived.connect(func(_c: Customer) -> void: _say("검사관이 들어왔다! 확률을 되돌릴까?", 4.0))
+	rules.inspector_arrived.connect(func(_c: Customer) -> void:
+		hud.show_inspector(rules.data.inspector_walk)
+		_say("검사관이 들어왔다!", 2.5))
 	rules.inspected.connect(func(caught: bool, fine: int) -> void:
+		hud.hide_inspector()
 		_say(("조작이 걸렸다 · 벌금 %d" % fine) if caught else "검사관이 고개를 끄덕이고 나갔다", 3.0))
-	rules.day_ended.connect(func() -> void: hud.open_day_end())
+	rules.day_ended.connect(func() -> void:
+		hud.hide_inspector()
+		SaveGame.save(rules)
+		hud.open_day_end())
 	_start_day()
 
 
@@ -61,7 +80,13 @@ func _start_day() -> void:
 		(v as Node).queue_free()
 	_views.clear()
 	rules.start_day()
+	hud.day_money0 = rules.money
+	hud.day_rep0 = rules.reputation
 	hud.title.show_title("%d일째" % rules.day)
+	if rules.day == 1:   # 첫날 길잡이(띠에 하나씩)
+		var tips: Array[String] = ["손님이 기계를 돌리면 돈이 들어온다", "확률: 표지판 몰래 실제 확률을 바꾼다", "가격: 싸면 손님이 많이 온다", "경품: 보물을 넣으면 손님이 몰리지만 잃을 수 있다", "평판 막대가 오른쪽일수록 손님이 많이 온다"]
+		for i in tips.size():
+			get_tree().create_timer(3.5 + i * 3.6).timeout.connect(func() -> void: _say(tips[i], 3.3))
 
 
 func _physics_process(delta: float) -> void:
@@ -98,11 +123,18 @@ func _on_arrived(c: Customer) -> void:
 	var v := Customer2D.new()
 	_people.add_child(v)
 	v.setup(c, rules.data.hope_start)
+	if c.kind == Customer.Kind.INSPECTOR:   # 규칙의 걸어오는 시간에 맞춰 천천히
+		v.speed = ShopLayout.DOOR.distance_to(ShopLayout.QUEUE[0]) / rules.data.inspector_walk
 	_views[c.id] = v
+	sfx.play(&"door", -16.0)
 
 
 func _on_rolled(c: Customer, grade: int, _id: StringName) -> void:
 	machine.spin()
+	sfx.play(&"coin", -14.0)
+	sfx.play(&"crank", -12.0)
+	if grade >= 1:
+		get_tree().create_timer(0.35).timeout.connect(func() -> void: sfx.play(&"pop", -10.0))
 	var v: Customer2D = _views.get(c.id)
 	if v:
 		v.react(grade)
@@ -146,6 +178,8 @@ func _on_left(c: Customer, mood: int) -> void:
 	if c.best > 0:
 		best = rules.data.grade_colors[c.best]
 	v.leave(mood, best)
+	if mood < 0:
+		sfx.play(&"stomp", -10.0)
 
 
 ## 알림 띠: 대박 연출 중이면 끝난 뒤로 미룬다.

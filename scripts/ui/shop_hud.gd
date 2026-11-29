@@ -4,6 +4,7 @@ extends CanvasLayer
 ## 규칙(ShopRules)의 조작 함수를 바로 부른다(틱 사이, 같은 스레드).
 
 signal next_day_pressed()
+signal restart_pressed()
 
 const TEXT := Color(0.93, 0.88, 0.78)
 const MUTED := Color(0.93, 0.88, 0.78, 0.6)
@@ -15,9 +16,9 @@ var band: TplNoticeBand
 var title: TplAreaTitle
 var _day: Label
 var _money: Label
-var _rep: Label
+var rep: RepGauge
 var _clock: ProgressBar
-var _price: Label
+var _price_btn: Button
 var _dim: TplModalDim
 var _win: Control
 
@@ -26,7 +27,7 @@ func setup(r: ShopRules) -> void:
 	rules = r
 	_top()
 	_bottom()
-	band = TplNoticeBand.make(self, 64.0, 360.0, 26.0, 12)
+	band = TplNoticeBand.make(self, 98.0, 360.0, 26.0, 12)
 	title = TplAreaTitle.new()
 	title.font_size = 24
 	title.height_ratio = 0.3
@@ -96,8 +97,14 @@ func _top() -> void:
 	row.add_child(sp)
 	_money = label("", 12)
 	row.add_child(_money)
-	_rep = label("", 12)
-	row.add_child(_rep)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 6)
+	v.add_child(row2)
+	var rl := label("평판", 12, MUTED)
+	rl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row2.add_child(rl)
+	rep = RepGauge.new()
+	row2.add_child(rep)
 	_clock = ProgressBar.new()
 	_clock.show_percentage = false
 	_clock.custom_minimum_size = Vector2(0, 4)
@@ -123,19 +130,10 @@ func _bottom() -> void:
 	odds.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	odds.pressed.connect(open_odds)
 	row.add_child(odds)
-	var minus := button("−", 12)
-	minus.custom_minimum_size.x = 40
-	minus.pressed.connect(func() -> void: rules.set_price(rules.price - 1))
-	row.add_child(minus)
-	_price = label("", 12)
-	_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_price.custom_minimum_size.x = 64
-	row.add_child(_price)
-	var plus := button("+", 12)
-	plus.custom_minimum_size.x = 40
-	plus.pressed.connect(func() -> void: rules.set_price(rules.price + 1))
-	row.add_child(plus)
+	_price_btn = button("")
+	_price_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_price_btn.pressed.connect(open_price)
+	row.add_child(_price_btn)
 	var stock := button("경품")
 	stock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stock.pressed.connect(open_stock)
@@ -146,11 +144,11 @@ func _process(_delta: float) -> void:
 	if rules == null:
 		return
 	_day.text = "%d일째" % rules.day
-	_money.text = "돈 %d" % rules.money
-	_rep.text = "평판 %d" % roundi(rules.reputation)
-	_rep.add_theme_color_override("font_color", TEXT.lerp(Color(0.95, 0.4, 0.35), clampf((50.0 - rules.reputation) / 40.0, 0.0, 1.0)))
+	_money.text = "돈 %d원" % rules.money
+	rep.value = rules.reputation
 	_clock.value = rules.clock / rules.data.day_length * 100.0
-	_price.text = "한 번 %d" % rules.price
+	_tick_inspector(get_process_delta_time())
+	_price_btn.text = "가격 %d원" % rules.price
 
 
 func window_open() -> bool:
@@ -272,18 +270,162 @@ func open_stock() -> void:
 	_open(box, "경품")
 
 
-## 하루 결산.
+## 하루 시작 때의 돈·평판(결산에서 변화를 보인다). shop이 하루를 열 때 넣는다.
+var day_money0: int = 0
+var day_rep0: float = 0.0
+var _ins: PanelContainer
+var _ins_label: Label
+var _ins_btn: Button
+var _ins_left: float = -1.0
+var _restart_armed: bool = false
+
+
+## 하루 결산 → 상점 → 가게 열기.
 func open_day_end() -> void:
 	var s: Dictionary = rules.stats
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
-	for line in ["손님이 %d번 돌렸다" % s.rolls, "번 돈 %d" % s.income, "대박 %d" % s.jackpots, "기분 좋게 간 손님 %d · 화나서 간 손님 %d" % [s.happy, s.angry], "평판 %d" % roundi(rules.reputation)]:
-		box.add_child(label(line, 12))
+	var dm: int = rules.money - day_money0
+	var dr: float = rules.reputation - day_rep0
+	box.add_child(label("번 돈  %+d원  (지금 %d원)" % [dm, rules.money], 12, Color8(120, 210, 120) if dm >= 0 else Color8(235, 110, 95)))
+	box.add_child(label("평판  %+d  (지금 %d)" % [roundi(dr), roundi(rules.reputation)], 12, Color8(120, 210, 120) if dr >= 0.0 else Color8(235, 110, 95)))
+	box.add_child(label("손님이 %d번 돌렸고, 대박이 %d번 터졌다" % [s.rolls, s.jackpots], 12))
+	box.add_child(label("기분 좋게 간 손님 %d · 화나서 간 손님 %d" % [s.happy, s.angry], 12))
 	for id in s.lost:
 		box.add_child(label("잃은 보물: " + (rules.prizes[id] as PrizeData).display_name, 12, Color(0.95, 0.45, 0.35)))
-	var next := button("다음 날")
-	next.pressed.connect(func() -> void:
-		_close()
-		next_day_pressed.emit())
+	if not rules.regulars.is_empty():
+		box.add_child(label("내일 올 단골: " + ", ".join(rules.regulars), 12, Color8(120, 200, 140)))
+	var next := button("상점으로")
+	next.pressed.connect(open_store)
 	box.add_child(next)
 	_open(box, "%d일째 끝" % (rules.day - 1))
+
+
+## 상점(하루 사이): 경품을 사서 창고에 넣는다. 보물은 팔지 않는다.
+func open_store() -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.add_child(label("가진 돈 %d원 · 창고 %d개 · 기계 %d개" % [rules.money, rules.owned.size(), rules.stock.size()], 12, GOLD))
+	box.add_child(label("산 경품은 창고로 간다. 경품 창에서 기계에 넣는다.", 12, MUTED))
+	var seen: Dictionary = {}
+	var list: Array = rules.prizes.values().filter(func(p: PrizeData) -> bool: return not p.treasure)
+	list.sort_custom(func(a: PrizeData, b: PrizeData) -> bool: return a.grade < b.grade or (a.grade == b.grade and String(a.id) < String(b.id)))
+	for p in list:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var nm := label(p.display_name, 12, rules.data.grade_colors[p.grade])
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(nm)
+		row.add_child(label("가진 것 %d" % (rules.owned.count(p.id) + rules.stock.count(p.id)), 12, MUTED))
+		var b := button("%d원" % p.cost)
+		b.custom_minimum_size = Vector2(64, 30)
+		b.disabled = rules.money < p.cost
+		var pid: StringName = p.id
+		b.pressed.connect(func() -> void:
+			if rules.buy(pid):
+				open_store())
+		row.add_child(b)
+		box.add_child(row)
+	var open := button("가게 열기")
+	open.pressed.connect(func() -> void:
+		_close()
+		next_day_pressed.emit())
+	box.add_child(open)
+	var again := button("처음부터 다시")
+	again.custom_minimum_size.y = 30
+	again.add_theme_color_override("font_color", Color(0.95, 0.5, 0.4))
+	_restart_armed = false
+	again.pressed.connect(func() -> void:
+		if not _restart_armed:
+			_restart_armed = true
+			again.text = "정말? 한 번 더 누르면 처음부터"
+			return
+		_close()
+		restart_pressed.emit())
+	box.add_child(again)
+	_open(box, "상점")
+
+
+## 가격 창(2026-11-29 사용자: "+-가 뭔지 모르겠다"): 막대와 설명, 손님이 오는 빠르기가 지금 값과 견줘 어떻게 되는지.
+func open_price() -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.add_child(label("손님이 한 번 돌릴 때 내는 돈.", 12))
+	box.add_child(label("싸게 하면 손님이 더 많이 온다.", 12, Color8(120, 210, 120)))
+	box.add_child(label("비싸게 하면 한 번에 더 벌지만 손님이 빨리 실망한다.", 12, Color8(235, 160, 95)))
+	var now := label("", 24, GOLD)
+	now.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(now)
+	var effect := label("", 12)
+	effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(effect)
+	var sl := HSlider.new()
+	sl.min_value = rules.data.price_min
+	sl.max_value = rules.data.price_max
+	sl.step = 1
+	sl.value = rules.price
+	sl.custom_minimum_size = Vector2(0, 28)
+	var base_price: int = rules.data.start_price
+	var show := func() -> void:
+		now.text = "한 번 %d원" % rules.price
+		var keep: int = rules.price
+		rules.price = base_price
+		var base: float = rules.arrive_rate()
+		rules.price = keep
+		var k: float = rules.arrive_rate() / maxf(0.0001, base)
+		effect.text = "손님 오는 빠르기 ×%.1f (%d원일 때와 견줘)" % [k, base_price]
+	sl.value_changed.connect(func(v: float) -> void:
+		rules.set_price(int(v))
+		show.call())
+	show.call()
+	box.add_child(sl)
+	var close := button("닫기")
+	close.pressed.connect(_close)
+	box.add_child(close)
+	_open(box, "가격")
+
+
+## 검사관 알림(5일차): 위 막대 아래 붉은 띠에 "검사관이 기계까지 N초"와 "정직하게 되돌리기" 단추.
+func show_inspector(secs: float) -> void:
+	if _ins == null:
+		_ins = PanelContainer.new()
+		var st := panel_style(0.9)
+		st.border_color = Color(0.9, 0.35, 0.3)
+		_ins.add_theme_stylebox_override("panel", st)
+		_ins.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_ins.offset_left = 6
+		_ins.offset_right = -6
+		_ins.offset_top = 128
+		add_child(_ins)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_ins.add_child(row)
+		_ins_label = label("", 12, Color(0.95, 0.55, 0.45))
+		_ins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(_ins_label)
+		_ins_btn = button("되돌리기")
+		_ins_btn.custom_minimum_size = Vector2(72, 30)
+		_ins_btn.pressed.connect(func() -> void:
+			for g in 6:
+				rules.set_rig(g, 1.0))
+		row.add_child(_ins_btn)
+	_ins_left = secs
+	_ins.visible = true
+
+
+func hide_inspector() -> void:
+	_ins_left = -1.0
+	if _ins:
+		_ins.visible = false
+
+
+func _tick_inspector(delta: float) -> void:
+	if _ins == null or _ins_left < 0.0:
+		return
+	_ins_left = maxf(0.0, _ins_left - delta)
+	var honest: bool = true
+	for g in range(2, 6):
+		honest = honest and rules.rig[g] >= rules.data.rig_tolerance
+	_ins_label.text = ("검사관 도착까지 %d초" % ceili(_ins_left)) + ("" if honest else " · 조작 들킴!")
+	_ins_btn.disabled = honest
+	_ins_btn.text = "정직함" if honest else "되돌리기"

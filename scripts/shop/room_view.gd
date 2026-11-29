@@ -14,6 +14,7 @@ const SIGN := Color8(222, 206, 160)
 
 func _draw() -> void:
 	var L := ShopLayout
+	draw_rect(Rect2(0, L.FLOOR_BOTTOM, L.SCREEN.x, 200), Color8(16, 12, 14))   # 문 밖(아래 단추 띠 뒤)
 	var w: float = L.SCREEN.x
 	# 뒤 벽: 세로 판자
 	draw_rect(Rect2(0, L.WALL_TOP, w, L.FLOOR_TOP - L.WALL_TOP), WALL)

@@ -12,13 +12,13 @@ extends Resource
 
 @export_group("하루")
 @export var day_length: float = 180.0          ## 초
-@export var start_money: int = 60
+@export var start_money: int = 80
 @export var start_reputation: float = 50.0     ## 0~100
 @export var price_min: int = 1
 @export var price_max: int = 10
 @export var start_price: int = 3
 ## 첫날 기계에 든 경품과 창고의 경품(id).
-@export var start_stock: PackedStringArray = ["marble", "marble", "pinwheel", "pinwheel", "whistle", "top", "keyring", "watch", "heirloom_pen"]
+@export var start_stock: PackedStringArray = ["marble", "marble", "marble", "pinwheel", "pinwheel", "pinwheel", "whistle", "whistle", "top", "top", "keyring", "mouse", "watch", "heirloom_pen"]
 @export var start_owned: PackedStringArray = ["marble", "pinwheel", "mouse", "heirloom_ring", "heirloom_cat"]
 
 @export_group("손님")
@@ -28,10 +28,11 @@ extends Resource
 @export var roll_time: float = 1.6             ## 한 번 돌리는 데
 @export var budget_min: int = 6
 @export var budget_max: int = 30
-@export var hope_start: float = 10.0
-@export var hope_loss: float = 1.6             ## 꽝(흔함) 한 번에 줄어드는 기대
+@export var hope_start: float = 14.0
+@export var hope_loss: float = 1.1             ## 꽝(흔함) 한 번에 줄어드는 기대
 @export var hope_gain: PackedFloat32Array = [0.0, 1.5, 4.0, 8.0, 14.0, 20.0]
-@export var price_hope: float = 0.35           ## 값 1당 꽝 한 번에 더 줄어드는 기대(비쌀수록 빨리 실망)
+@export var cheat_hope: float = 2.0            ## 실제 확률이 짠 만큼(0~1) 꽝 한 번에 더 줄어드는 기대(손님은 "뭔가 이상하다"를 느낀다)
+@export var price_hope: float = 0.25           ## 값 1당 꽝 한 번에 더 줄어드는 기대(비쌀수록 빨리 실망)
 @export var lure_per_grade: PackedFloat32Array = [0.6, 0.7, 0.85, 1.0, 1.35, 1.8]   ## 기계에 든 가장 좋은 등급의 끌림
 @export var cheap_lure: float = 0.08           ## 값이 start_price보다 1 쌀 때마다 손님 +8%
 
@@ -52,3 +53,4 @@ extends Resource
 @export_group("단골")
 @export var regular_chance: float = 0.35       ## 기분 좋게 떠난 손님이 단골이 될 확률
 @export var regular_bonus: float = 1.5         ## 단골이 진귀 이상을 뽑으면 평판 배수
+@export var regular_names: PackedStringArray = ["골목 끝 김 영감", "꼬마 민지", "늘 지각하는 회사원", "은퇴한 선장", "세탁소 아주머니", "수집가 박 씨", "밤 근무 간호사", "자칭 행운아"]

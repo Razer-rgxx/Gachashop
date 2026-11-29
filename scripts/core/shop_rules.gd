@@ -12,6 +12,10 @@ signal customer_left(c: Customer, mood: int)
 signal inspector_arrived(c: Customer)
 signal inspected(caught: bool, fine: int)
 signal day_ended()
+## 평판이 바뀌었다(화면이 이유를 막대 옆에 띄운다). reason: happy, angry, jackpot, inspector
+signal reputation_changed(delta: float, reason: StringName)
+## 단골이 들어왔다(이름이 있다).
+signal regular_arrived(c: Customer)
 
 const TICK: float = 1.0 / 30.0
 const JACKPOT_GRADE: int = 3
@@ -35,6 +39,7 @@ var stock: Array[StringName] = []    ## 기계 안 경품(같은 id가 여러 �
 var owned: Array[StringName] = []    ## 창고(기계 밖)
 var customers: Array[Customer] = []
 var regulars: Array[String] = []     ## 다음 날 다시 올 단골 이름
+var lost_treasures: Array[StringName] = []   ## 지금까지 잃은 가게의 보물(다시 못 산다)
 var inspector_at: float = -1.0       ## 오늘 검사관이 들어올 시각(없으면 -1)
 var stats: Dictionary = {}           ## 오늘: rolls, income, jackpots, angry, happy, lost
 
@@ -207,6 +212,7 @@ func _arrive() -> void:
 		var c := _new_customer(Customer.Kind.REGULAR)
 		c.regular_name = _regulars_today.pop_back()
 		c.hope += 4.0
+		regular_arrived.emit(c)
 		return
 	_arrive_acc += arrive_rate() * dt
 	if _arrive_acc >= 1.0:
@@ -267,18 +273,20 @@ func _roll(c: Customer) -> void:
 	if id != &"":
 		c.got.append(id)
 	if got == 0:
-		c.hope -= data.hope_loss + data.price_hope * float(price)
-		c.cheated += _stinginess()
+		var st: float = _stinginess()
+		c.hope -= data.hope_loss + data.price_hope * float(price) + data.cheat_hope * st
+		c.cheated += st
 	else:
 		c.hope += data.hope_gain[got]
 	rolled.emit(c, got, id)
 	if got >= JACKPOT_GRADE:
 		stats.jackpots += 1
 		var k: float = data.regular_bonus if c.kind == Customer.Kind.REGULAR else 1.0
-		_rep(data.rep_jackpot * k * (1.0 + float(got - JACKPOT_GRADE) * 0.5))
+		_rep(data.rep_jackpot * k * (1.0 + float(got - JACKPOT_GRADE) * 0.5), &"jackpot")
 		jackpot.emit(c, got, id)
 		if (prizes[id] as PrizeData).treasure:
 			(stats.lost as Array).append(id)
+			lost_treasures.append(id)
 			treasure_lost.emit(id)
 		_leave(c)   # 대박을 뽑으면 들고 떠난다
 
@@ -301,16 +309,16 @@ func _leave(c: Customer) -> void:
 	if c.best >= 2 or c.hope > data.hope_start * 0.5:
 		c.mood = 1
 		stats.happy += 1
-		_rep(data.rep_happy)
+		_rep(data.rep_happy, &"happy")
 		if c.kind == Customer.Kind.GUEST and rng.randf() < data.regular_chance:
-			regulars.append("손님%d" % c.id)
+			regulars.append(_new_regular_name())
 		elif c.kind == Customer.Kind.REGULAR:
 			regulars.append(c.regular_name)
 	elif c.hope <= 0.0:
 		c.mood = -1
 		stats.angry += 1
 		var felt: float = clampf(c.cheated / maxf(1.0, float(c.rolls)) * 2.0, 0.0, 1.0)   # 정직하게 운이 없었으면 덜 화낸다
-		_rep(-data.rep_angry * (0.3 + felt))
+		_rep(-data.rep_angry * (0.3 + felt), &"angry")
 	customer_left.emit(c, c.mood)
 
 
@@ -322,13 +330,35 @@ func _inspect(c: Customer) -> void:
 	if caught:
 		fine = int(float(money) * data.inspector_fine)
 		money -= fine
-		_rep(-data.inspector_rep)
+		_rep(-data.inspector_rep, &"inspector")
 	inspected.emit(caught, fine)
 	_leave(c)
 
 
-func _rep(v: float) -> void:
+func _rep(v: float, reason: StringName = &"") -> void:
+	var before: float = reputation
 	reputation = clampf(reputation + v, 0.0, data.rep_cap)
+	if reputation != before:
+		reputation_changed.emit(reputation - before, reason)
+
+
+## 새 단골 이름: 아직 단골이 아닌 이름 중 하나(다 쓰면 번호를 붙인다).
+func _new_regular_name() -> String:
+	var free: Array[String] = []
+	for n in data.regular_names:
+		if not regulars.has(n) and not _regulars_today.has(n) and not _regulars_in_shop().has(n):
+			free.append(n)
+	if free.is_empty():
+		return "%s %d" % [data.regular_names[rng.randi() % data.regular_names.size()], _next_id]
+	return free[rng.randi() % free.size()]
+
+
+func _regulars_in_shop() -> Array[String]:
+	var out: Array[String] = []
+	for c in customers:
+		if c.kind == Customer.Kind.REGULAR:
+			out.append(c.regular_name)
+	return out
 
 
 func _end_day() -> void:
@@ -339,6 +369,42 @@ func _end_day() -> void:
 	customers.clear()
 	day += 1   # 먼저 올린다: 받는 쪽은 rules.day - 1이 끝난 날
 	day_ended.emit()
+
+
+## 저장할 것(하루 사이에만 부른다). 손님·시계는 저장하지 않는다(하루가 끝난 뒤라 비어 있다).
+func to_dict() -> Dictionary:
+	return {"v": 1, "day": day, "money": money, "reputation": reputation, "stock": Array(stock).map(func(x): return String(x)),
+		"owned": Array(owned).map(func(x): return String(x)), "rig": Array(rig), "price": price, "regulars": Array(regulars),
+		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
+
+
+## 저장한 것을 읽는다. 표에 없는 경품 id는 버린다(옛 저장).
+func from_dict(d: Dictionary) -> void:
+	day = int(d.get("day", day))
+	_next_id = int(d.get("next_id", _next_id))
+	money = int(d.get("money", money))
+	reputation = float(d.get("reputation", reputation))
+	price = clampi(int(d.get("price", price)), data.price_min, data.price_max)
+	stock.clear()
+	for id in d.get("stock", []):
+		if prizes.has(StringName(id)):
+			stock.append(StringName(id))
+	owned.clear()
+	for id in d.get("owned", []):
+		if prizes.has(StringName(id)):
+			owned.append(StringName(id))
+	var r: Array = d.get("rig", [])
+	for g in mini(r.size(), 6):
+		rig[g] = clampf(float(r[g]), data.rig_min, data.rig_max)
+	regulars.clear()
+	for n in d.get("regulars", []):
+		regulars.append(String(n))
+	lost_treasures.clear()
+	for id in d.get("lost", []):
+		lost_treasures.append(StringName(id))
+	if d.has("seed"):
+		rng.seed = String(d.seed).to_int()
+		rng.state = String(d.get("state", str(rng.state))).to_int()
 
 
 ## 결정성 확인용.

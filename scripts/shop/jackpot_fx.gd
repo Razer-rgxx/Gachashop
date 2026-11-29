@@ -7,6 +7,7 @@ extends Node2D
 signal finished(grade: int, treasure: bool)
 
 var machine: Machine2D
+var sfx: ShopSfx
 var people: Node2D
 var _dark: float = 0.0          ## 0~1 가게를 덮는 어둠
 var _rays: float = 0.0          ## 빛줄기 세기
@@ -40,6 +41,8 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 	var mach_top: Vector2 = ShopLayout.MACHINE + Vector2(0, -84)
 	# 1. 떨림과 달아오름
 	machine.rumble(0.5 + 0.25 * big, color)
+	if sfx:
+		sfx.play(&"rumble", -6.0)
 	await get_tree().create_timer(0.5 + 0.2 * big).timeout
 	# 2. 어둠과 빛 웅덩이
 	_glow_mach = Glow.make(self, mach_top, 70.0 + 20.0 * big, Color(color, 0.0))
@@ -65,9 +68,14 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 	_capsule = Vector2.INF
 	# pixelfx 효과(2026-11-29): 닿는 순간 빛이 모이고, 기계 위로 불꽃놀이, 당첨 손님에게 등급 색 빛기둥
 	FxSprite.play(self, "collect-burst", to + Vector2(0, -4))
+	if sfx:
+		sfx.play(&"pop", -6.0)
+		sfx.play(&"cheer", -8.0 + big)
 	for k in int(big):
 		get_tree().create_timer(0.25 * k).timeout.connect(func() -> void:
-			FxSprite.play(self, "firework-burst", ShopLayout.MACHINE + Vector2((k - 1) * 70, -150 + (k % 2) * 30)))
+			FxSprite.play(self, "firework-burst", ShopLayout.MACHINE + Vector2((k - 1) * 70, -150 + (k % 2) * 30))
+			if sfx:
+				sfx.play(&"firework", -9.0))
 	var beam: FxSprite = FxSprite.play(self, ["loot-beam-violet", "loot-beam-violet", "loot-beam-violet", "loot-beam-violet", "loot-beam-gold", "loot-beam-red"][grade], to + Vector2(0, 2))
 	for i in int(18 + 14 * big):
 		var a: float = _rng.randf() * TAU
@@ -91,6 +99,8 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 	# 5. 보물을 잃는 순간: 느려지고, 빛이 꺼지고, 기계가 잠깐 잿빛
 	if treasure:
 		TplHitStop.hit(get_tree(), 0.3, 0.9, 0.5)
+		if sfx:
+			sfx.play(&"lost", -4.0)
 		machine.drain(1.4)
 		var tl := create_tween().set_parallel()
 		tl.tween_property(_glow_mach, "modulate:a", 0.0, 0.8)

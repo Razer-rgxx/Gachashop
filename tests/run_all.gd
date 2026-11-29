@@ -27,6 +27,9 @@ func _init() -> void:
 	_lure()
 	_shop_ops()
 	_day_end_regulars()
+	_regular_names()
+	_rep_reasons()
+	_save_roundtrip()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -203,3 +206,54 @@ func _day_end_regulars() -> void:
 	var reg: int = r.regulars.size()
 	r.start_day()
 	check(r._regulars_today.size() == reg, "단골은 다음 날 다시 온다(%d명)" % reg)
+
+
+func _regular_names() -> void:
+	var r := d.new_rules(8)
+	var names: Array = []
+	for i in 5:
+		var n: String = r._new_regular_name()
+		r.regulars.append(n)
+		names.append(n)
+	var uniq: Dictionary = {}
+	for n in names:
+		uniq[n] = true
+	check(uniq.size() == 5 and d.shop.regular_names.has(names[0]), "단골 이름은 표에서, 겹치지 않게")
+
+
+func _rep_reasons() -> void:
+	var r := d.new_rules(12)
+	var got: Array = []
+	r.reputation_changed.connect(func(dv: float, why: StringName) -> void: got.append([dv, why]))
+	_day(r)
+	var whys: Dictionary = {}
+	var sum: float = 0.0
+	for g in got:
+		whys[g[1]] = true
+		sum += float(g[0])
+	check(not got.is_empty() and whys.has(&"happy"), "평판이 바뀌면 이유와 함께 알린다")
+	check(absf(d.shop.start_reputation + sum - r.reputation) < 0.01, "알린 변화의 합 = 실제 평판 변화")
+
+
+func _save_roundtrip() -> void:
+	var a := d.new_rules(31)
+	_day(a)
+	a.set_rig(4, 0.5)
+	a.set_price(6)
+	a.lost_treasures.append(&"heirloom_pen")
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(a.to_dict()))
+	var b := d.new_rules(99)
+	b.from_dict(dd)
+	check(b.day == a.day and b.money == a.money and absf(b.reputation - a.reputation) < 0.001, "저장: 날·돈·평판")
+	check(b.stock == a.stock and b.owned == a.owned and b.price == 6 and absf(b.rig[4] - 0.5) < 0.001, "저장: 경품·값·확률")
+	check(b.regulars == a.regulars and b.lost_treasures == a.lost_treasures, "저장: 단골·잃은 보물")
+	check(b.rng.state == a.rng.state, "저장: 랜덤 상태(64비트)")
+	a.start_day()
+	b.start_day()
+	for i in 600:
+		a.step()
+		b.step()
+	check(a.state_hash() == b.state_hash(), "이어 한 날도 같게 돈다")
+	var c := d.new_rules(1)
+	c.from_dict({"stock": ["marble", "없는것"], "owned": []})
+	check(c.stock == [&"marble"], "옛 저장의 없는 경품은 버린다")
