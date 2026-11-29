@@ -3,6 +3,7 @@ extends Control
 ## 원정 창의 알바 그림(용사 + 펫). 화면만.
 
 var pet: PrizeData = null
+var miner: bool = false
 var _t: float = 0.0
 
 
@@ -17,4 +18,4 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	PersonArt.hero(self, Vector2(34, 56), pet, _t)
+	PersonArt.hero(self, Vector2(34, 56), pet, _t, 0, miner)

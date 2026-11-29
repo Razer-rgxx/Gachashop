@@ -3,6 +3,7 @@ extends Node2D
 ## 아침에 알바가 펫을 데리고 카운터 옆에서 문으로 걸어 나간다(던전으로). 화면만.
 
 var pet: PrizeData = null
+var miner: bool = false
 var to: Vector2 = Vector2.ZERO
 var speed: float = 46.0
 var _t: float = 0.0
@@ -27,4 +28,4 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	PersonArt.hero(self, Vector2.ZERO, pet, _t, int(_walk) % 2)
+	PersonArt.hero(self, Vector2.ZERO, pet, _t, int(_walk) % 2, miner)

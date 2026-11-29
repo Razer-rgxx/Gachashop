@@ -98,6 +98,7 @@ var heroes: Array = []               ## 알바: {name, pet(경품 id, 펫), dung
 var mats: Dictionary = {}            ## 재료 id → 개수
 var dungeon_log: Array = []          ## 어젯밤 원정 결과: {name, dungeon, ok, money, mats}
 var _hero_at: float = -1.0
+var _miner_at: float = -1.0
 var _next_id: int = 1
 var _arrive_acc: float = 0.0
 var _regulars_today: Array[String] = []
@@ -376,6 +377,9 @@ func start_day() -> void:
 	_hero_at = -1.0
 	if day >= data.hero_from_day and rng.randf() < data.hero_chance:
 		_hero_at = rng.randf_range(day_length() * 0.1, day_length() * 0.7)
+	_miner_at = -1.0
+	if day >= data.hero_from_day and rng.randf() < data.miner_chance:
+		_miner_at = rng.randf_range(day_length() * 0.15, day_length() * 0.75)
 	flyer_today = flyer_next
 	flyer_next = false
 	trash.clear()   # 밤사이 쓸었다
@@ -578,6 +582,11 @@ func step() -> void:
 		var h := _new_customer(Customer.Kind.HERO)
 		h.hireable = heroes.size() < data.hero_max and rng.randf() < data.hero_hire_chance
 		hero_entered.emit(h)
+	if _miner_at >= 0.0 and clock >= _miner_at:
+		_miner_at = -1.0
+		var mn := _new_customer(Customer.Kind.MINER)
+		mn.hireable = heroes.size() < data.hero_max and rng.randf() < data.hero_hire_chance
+		hero_entered.emit(mn)
 	if inspector_at >= 0.0 and clock >= inspector_at:
 		inspector_at = -1.0
 		var ins := _new_customer(Customer.Kind.INSPECTOR)   # 손님으로 변장: 줄에 서서 돌리고, 돌릴 때마다 확률을 본다
@@ -837,14 +846,16 @@ func hire(cid: int) -> bool:
 	if heroes.size() >= data.hero_max:
 		return false
 	for c in customers:
-		if c.id != cid or c.kind != Customer.Kind.HERO or not c.hireable or c.state == Customer.State.LEAVING or c.state == Customer.State.GONE:
+		if c.id != cid or (c.kind != Customer.Kind.HERO and c.kind != Customer.Kind.MINER) or not c.hireable or c.state == Customer.State.LEAVING or c.state == Customer.State.GONE:
 			continue
 		if c.pending != &"":   # 대박 캡슐을 들고 있었으면 기계로 되돌린다
 			stock.append(c.pending)
 			c.got.erase(c.pending)
 			c.pending = &""
-		var name: String = _hero_name()
-		heroes.append({"name": name, "pet": &"", "dungeon": (dungeon_defs[0] as DungeonData).id if not dungeon_defs.is_empty() else &"", "rolls": 0})
+		var miner: bool = c.kind == Customer.Kind.MINER
+		var name: String = _hero_name(data.miner_names if miner else data.hero_names)
+		var places: Array = places_for(miner)
+		heroes.append({"name": name, "job": &"miner" if miner else &"hero", "pet": &"", "dungeon": (places[0] as DungeonData).id if not places.is_empty() else &"", "rolls": 0})
 		c.hireable = false
 		c.machine = -1
 		_set_state(c, Customer.State.LEAVING)
@@ -854,8 +865,17 @@ func hire(cid: int) -> bool:
 	return false
 
 
-func _hero_name() -> String:
-	for n in data.hero_names:
+## 알바가 갈 수 있는 곳: 광부는 갱도, 용사는 던전.
+func places_for(miner: bool) -> Array:
+	return dungeon_defs.filter(func(d: DungeonData) -> bool: return d.mine == miner)
+
+
+func is_miner(i: int) -> bool:
+	return heroes[i].get("job", &"hero") == &"miner"
+
+
+func _hero_name(names: PackedStringArray) -> String:
+	for n in names:
 		var used: bool = false
 		for h in heroes:
 			used = used or h.name == n
@@ -896,7 +916,8 @@ func hero_roll(i: int) -> StringName:
 
 
 func set_dungeon(i: int, id: StringName) -> void:
-	if i >= 0 and i < heroes.size():
+	var d: DungeonData = dungeon_def(id)
+	if i >= 0 and i < heroes.size() and d and d.mine == is_miner(i):
 		heroes[i].dungeon = id
 
 
@@ -938,7 +959,7 @@ func _run_dungeons() -> void:
 						got.append(m)
 						break
 			money += got_money
-		dungeon_log.append({"name": h.name, "dungeon": d.id, "ok": ok, "money": got_money, "mats": got, "pet": h.pet})
+		dungeon_log.append({"name": h.name, "dungeon": d.id, "ok": ok, "money": got_money, "mats": got, "pet": h.pet, "job": h.get("job", &"hero")})
 	dungeons_done.emit(dungeon_log)
 
 
@@ -1120,7 +1141,7 @@ func _end_day() -> void:
 func to_dict() -> Dictionary:
 	return {"v": 1, "day": day, "money": money, "reputation": reputation, "stock": Array(stock).map(func(x): return String(x)),
 		"owned": Array(owned).map(func(x): return String(x)), "rig": Array(rig), "price": price, "regulars": Array(regulars),
-		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "stage": stage, "heroes": heroes.map(func(h): return {"name": h.name, "pet": String(h.pet), "dungeon": String(h.dungeon), "rolls": h.rolls}), "mats": _str_keys(mats), "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
+		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "stage": stage, "heroes": heroes.map(func(h): return {"name": h.name, "job": String(h.get("job", "hero")), "pet": String(h.pet), "dungeon": String(h.dungeon), "rolls": h.rolls}), "mats": _str_keys(mats), "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
 
 
 ## 2026-11-29 경품을 인형으로 다시 지으며 바뀐 id(옛 저장을 옮긴다).
@@ -1177,7 +1198,7 @@ func from_dict(d: Dictionary) -> void:
 	heroes.clear()
 	for h in d.get("heroes", []):
 		var pet: StringName = _mig(h.get("pet", ""))
-		heroes.append({"name": String(h.get("name", "알바")), "pet": pet if prizes.has(pet) else &"", "dungeon": StringName(h.get("dungeon", "")), "rolls": int(h.get("rolls", 0))})
+		heroes.append({"name": String(h.get("name", "알바")), "job": StringName(h.get("job", "hero")), "pet": pet if prizes.has(pet) else &"", "dungeon": StringName(h.get("dungeon", "")), "rolls": int(h.get("rolls", 0))})
 	mats.clear()
 	var mv: Dictionary = d.get("mats", {})
 	for k in mv:

@@ -130,10 +130,11 @@ func _ready() -> void:
 		sfx.play(&"stomp", -8.0)
 		_say("좀도둑을 잡았다! 사례금 %d원" % reward, 2.5))
 	rules.hero_entered.connect(func(c: Customer) -> void:
-		_say("용사 차림의 손님이 일자리를 찾는다! 눌러서 알바로 채용" if c.hireable else "용사 차림의 손님이 들어왔다", 3.5))
+		var who: String = "광부" if c.kind == Customer.Kind.MINER else "용사"
+		_say(("%s 차림의 손님이 일자리를 찾는다! 눌러서 알바로 채용" % who) if c.hireable else ("%s 차림의 손님이 들어왔다" % who), 3.5))
 	rules.hired.connect(func(nm: String) -> void:
 		sfx.play(&"cheer", -10.0)
-		_say("%s을(를) 알바로 채용했다! 밤 장터 \"원정\"에서 던전에 보내자" % nm, 3.5))
+		_say("%s을(를) 알바로 채용했다! 밤 장터 \"원정\"에서 일할 곳을 고르자" % nm, 3.5))
 	rules.request_made.connect(func(nm: String, id: StringName, _line: String) -> void:
 		_say("%s의 부탁 · %s (밤 장터 부탁)" % [nm, (rules.prizes[id] as PrizeData).display_name], 3.5))
 	rules.series_completed.connect(func(sd: SeriesData) -> void:
@@ -156,7 +157,12 @@ func _ready() -> void:
 		_say("가게를 넓혔다: %s · 손님과 자리가 는다" % rules.stage_name(st), 3.5))
 	rules.day_ended.connect(func() -> void:
 		SaveGame.save(rules)
-		hud.open_day_end())
+		if rules.dungeon_log.is_empty():
+			hud.open_day_end()
+		else:   # 알바가 있으면 밤의 원정 화면을 먼저
+			show_expedition(func() -> void: hud.open_day_end()))
+	hud.replay_expedition.connect(func() -> void:
+		show_expedition(func() -> void: hud.open_expedition()))
 	_start_day()
 
 
@@ -178,6 +184,7 @@ func _start_day() -> void:
 		hw.delay = 0.8 + i * 1.1
 		var pid: StringName = rules.heroes[i].pet
 		hw.pet = rules.prizes.get(pid) if pid != &"" else null
+		hw.miner = rules.is_miner(i)
 		_people.add_child(hw)
 	if rules.inspector_at >= 0.0:
 		get_tree().create_timer(2.4).timeout.connect(func() -> void: _say("소문: 오늘 검사관이 손님으로 변장해 온다 · 수첩을 꺼내는 손님을 조심", 4.0))
@@ -374,6 +381,20 @@ func _on_swapped(c: Customer, _old: StringName, new: StringName, noticed: bool, 
 		_say("빈 캡슐로 바꿨다 · 창고에 싼 인형을 채워 두자", 2.5)
 
 
+## 밤의 원정 화면(어젯밤 결과를 싸움·채굴로 보여 준다). 닫히면 then.
+func show_expedition(then: Callable) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	var v := ExpeditionView.new()
+	v.sfx = sfx
+	v.setup(rules, rules.dungeon_log)
+	layer.add_child(v)
+	v.finished.connect(func() -> void:
+		layer.queue_free()
+		then.call())
+
+
 ## 알림 띠: 대박 연출 중이면 끝난 뒤로 미룬다.
 func _say(text: String, secs: float) -> void:
 	if _fx.busy():
@@ -429,7 +450,7 @@ func _tap(at: Vector2) -> bool:
 			continue
 		var d: Vector2 = at - v.position
 		if absf(d.x) <= 11.0 and d.y >= -42.0 and d.y <= 6.0:
-			if c.kind == Customer.Kind.HERO and rules.hire(c.id):
+			if (c.kind == Customer.Kind.HERO or c.kind == Customer.Kind.MINER) and rules.hire(c.id):
 				return true
 	for m in machines:
 		if Rect2(m.position + Vector2(-34, -120), Vector2(68, 136)).has_point(at):

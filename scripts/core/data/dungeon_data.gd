@@ -5,6 +5,8 @@ extends Resource
 @export var id: StringName = &""
 @export var display_name: String = ""
 @export var desc: String = ""
+## 갱도(광부만 간다, 아니면 던전: 용사만 간다).
+@export var mine: bool = false
 @export var need: int = 1
 @export var money_min: int = 5
 @export var money_max: int = 10

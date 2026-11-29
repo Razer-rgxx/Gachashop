@@ -193,6 +193,9 @@ func _draw() -> void:
 		PersonArt.deco(self, o, look, look_color, sag)
 	if c.kind == Customer.Kind.HERO:
 		PersonArt.hero_front(self, o, sag)
+	elif c.kind == Customer.Kind.MINER:
+		PersonArt.miner_front(self, o, sag)
+	if c.kind == Customer.Kind.HERO or c.kind == Customer.Kind.MINER:
 		if c.hireable and not leaving:   # 일자리를 찾는다: 머리 위 구인 쪽지(누르면 채용)
 			var py: float = hy - 30.0 + roundf(sin(_t * 4.0) * 2.0)
 			draw_rect(Rect2(o + Vector2(-7, py - 1), Vector2(14, 16)), PersonArt.K)

@@ -6,6 +6,7 @@ extends CanvasLayer
 signal next_day_pressed()
 signal restart_pressed()
 signal music_toggled(on: bool)
+signal replay_expedition()
 
 const TEXT := Color(0.93, 0.88, 0.78)
 const MUTED := Color(0.93, 0.88, 0.78, 0.6)
@@ -930,12 +931,19 @@ func open_expedition() -> void:
 	if _hero_msg != "":
 		box.add_child(_wrap(label(_hero_msg, 12, Color8(120, 210, 120)), 300))
 	if rules.heroes.is_empty():
-		var t := label("용사 차림의 손님이 가끔 온다. 머리 위에 구인 쪽지가 있으면(25%) 눌러서 알바로 채용하자. 알바는 밤마다 던전을 돌아 돈과 재료를 가져온다.", 12, MUTED)
+		var t := label("용사·광부 차림의 손님이 가끔 온다. 머리 위에 구인 쪽지가 있으면(25%) 눌러서 알바로 채용하자. 용사는 던전에서 싸우고 광부는 갱도에서 광물을 캔다. 밤마다 돈과 재료를 가져온다.", 12, MUTED)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.custom_minimum_size.x = 300
 		box.add_child(t)
 	for i in rules.heroes.size():
 		box.add_child(_hero_row(i))
+	if not rules.dungeon_log.is_empty():
+		var rp := button("어젯밤 원정 다시 보기")
+		rp.custom_minimum_size.y = 30
+		rp.pressed.connect(func() -> void:
+			_close()
+			replay_expedition.emit())
+		box.add_child(rp)
 	# 재료
 	box.add_child(label("재료", 12, GOLD))
 	var mg := GridContainer.new()
@@ -974,13 +982,14 @@ func _hero_row(i: int) -> Control:
 	pan.add_child(row)
 	var hv := HeroView.new()
 	hv.pet = rules.prizes.get(h.pet) if h.pet != &"" else null
+	hv.miner = rules.is_miner(i)
 	row.add_child(hv)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 3)
 	row.add_child(col)
 	var pet: PrizeData = hv.pet
-	col.add_child(_wrap(label("%s · 힘 %d" % [h.name, rules.hero_power(i)], 12, GOLD)))
+	col.add_child(_wrap(label("%s %s · 힘 %d" % ["[광부]" if rules.is_miner(i) else "[용사]", h.name, rules.hero_power(i)], 12, GOLD)))
 	col.add_child(_wrap(label("펫: " + (pet.display_name if pet else "없음 (캡슐을 뽑게 하자)"), 12, rules.data.grade_colors[pet.grade] if pet else MUTED)))
 	var left: int = rules.data.hero_rolls_per_day - int(h.rolls)
 	var rb := button("캡슐 뽑기 %d원 (남은 %d)" % [rules.data.hero_roll_cost, left])
@@ -998,9 +1007,9 @@ func _hero_row(i: int) -> Control:
 	col.add_child(rb)
 	var dr := HBoxContainer.new()
 	dr.add_theme_constant_override("separation", 3)
-	for dd in rules.dungeon_defs:
+	for dd in rules.places_for(rules.is_miner(i)):
 		var d: DungeonData = dd
-		var b := button("%s %s" % [d.display_name.split(" ")[-1], "★".repeat(d.order + 1)])
+		var b := button("%s %s" % [d.display_name.split(" ")[-1] if not d.mine else d.display_name.split(" ")[0], "★".repeat(d.need / 2 + 1)])
 		b.custom_minimum_size = Vector2(0, 26)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = "%s · 힘 %d 필요 · %s" % [d.display_name, d.need, d.desc]

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DungeonData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/dungeon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"deep_shaft"
+display_name = "깊은 갱도"
+desc = "땅속 깊은 곳. 힘센 광부만 금과 별빛 원석을 캔다."
+mine = true
+need = 3
+money_min = 12
+money_max = 25
+mats = PackedStringArray("iron_ore", "gold_nugget", "mana_crystal", "star_gem")
+weights = PackedInt32Array(3, 2, 2, 1)
+order = 4

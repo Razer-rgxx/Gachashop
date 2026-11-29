@@ -101,9 +101,11 @@ extends Resource
 @export var hero_from_day: int = 2
 @export var hero_chance: float = 0.6           ## 하루에 용사 차림 손님이 올 확률
 @export var hero_hire_chance: float = 0.25     ## 그 손님이 일자리를 찾을 확률(누르면 채용)
-@export var hero_max: int = 3                  ## 알바 최대
+@export var hero_max: int = 4                  ## 알바 최대(용사와 광부를 합쳐)
 @export var hero_wage: int = 6                 ## 하루 품삯(하루가 끝날 때)
 @export var hero_roll_cost: int = 5            ## 알바에게 캡슐을 뽑게 하는 값(가게 기계에서 뽑는다)
 @export var hero_rolls_per_day: int = 3
 @export var pet_power: PackedInt32Array = [0, 1, 2, 3, 5, 8]   ## 펫(가장 좋은 캡슐) 등급마다 힘 +
 @export var hero_names: PackedStringArray = ["견습 용사 루카", "방패 든 미라", "늦잠 기사 도윤", "떠돌이 검사 하나", "초보 마법사 테오", "활 쏘는 세린"]
+@export var miner_chance: float = 0.5          ## 하루에 광부 차림 손님이 올 확률(채용 확률은 hero_hire_chance)
+@export var miner_names: PackedStringArray = ["곡괭이 든 박 씨", "헤드램프 순이", "땀 흘리는 곰돌", "말 없는 석구"]

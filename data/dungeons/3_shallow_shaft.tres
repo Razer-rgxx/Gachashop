@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DungeonData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/dungeon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shallow_shaft"
+display_name = "얕은 갱도"
+desc = "곡괭이 소리가 울리는 얕은 굴. 구리와 철이 난다."
+mine = true
+need = 1
+money_min = 5
+money_max = 12
+mats = PackedStringArray("copper_ore", "iron_ore", "mana_crystal")
+weights = PackedInt32Array(5, 3, 1)
+order = 3

@@ -166,12 +166,10 @@ static func hero_back(ci: CanvasItem, o: Vector2, sag: float = 0.0) -> void:
 	ci.draw_rect(Rect2(o + Vector2(-12, -6 + sag), Vector2(24, 3)), Color8(130, 28, 36))
 
 
-static func hero_front(ci: CanvasItem, o: Vector2, sag: float = 0.0) -> void:
+static func hero_front(ci: CanvasItem, o: Vector2, sag: float = 0.0, sword: bool = true) -> void:
 	var hy: float = HEAD_Y + sag
-	# 등의 검(오른쪽 어깨 위로 손잡이)
-	ci.draw_line(o + Vector2(-6, -12 + sag), o + Vector2(9, -38 + sag), K, 4.0)
-	ci.draw_line(o + Vector2(-5, -13 + sag), o + Vector2(8, -37 + sag), Color8(200, 206, 216), 2.0)
-	ci.draw_rect(Rect2(o + Vector2(5, -36 + sag), Vector2(6, 2)), Color8(222, 176, 82))
+	if sword:
+		_back_sword(ci, o, sag)
 	# 투구와 깃
 	ci.draw_rect(Rect2(o + Vector2(-8, hy - 9), Vector2(16, 7)), K)
 	ci.draw_rect(Rect2(o + Vector2(-7, hy - 8), Vector2(14, 5)), Color8(168, 174, 186))
@@ -180,11 +178,45 @@ static func hero_front(ci: CanvasItem, o: Vector2, sag: float = 0.0) -> void:
 	ci.draw_rect(Rect2(o + Vector2(-1, hy - 13), Vector2(2, 5)), Color8(220, 60, 60))
 
 
+static func _back_sword(ci: CanvasItem, o: Vector2, sag: float) -> void:
+	ci.draw_line(o + Vector2(-6, -12 + sag), o + Vector2(9, -38 + sag), K, 4.0)
+	ci.draw_line(o + Vector2(-5, -13 + sag), o + Vector2(8, -37 + sag), Color8(200, 206, 216), 2.0)
+	ci.draw_rect(Rect2(o + Vector2(5, -36 + sag), Vector2(6, 2)), Color8(222, 176, 82))
+
+
+## 광부 차림: 노란 안전모와 이마의 등, 어깨에 멘 곡괭이(tool).
+static func miner_front(ci: CanvasItem, o: Vector2, sag: float = 0.0, tool: bool = true) -> void:
+	var hy: float = HEAD_Y + sag
+	if tool:
+		pickaxe(ci, o + Vector2(2, -22 + sag), -0.9)
+	ci.draw_rect(Rect2(o + Vector2(-9, hy - 9), Vector2(18, 7)), K)
+	ci.draw_rect(Rect2(o + Vector2(-8, hy - 8), Vector2(16, 5)), Color8(236, 190, 50))
+	ci.draw_rect(Rect2(o + Vector2(-10, hy - 4), Vector2(20, 2)), K)
+	ci.draw_rect(Rect2(o + Vector2(-9, hy - 4), Vector2(18, 1)), Color8(200, 150, 30))
+	ci.draw_rect(Rect2(o + Vector2(3, hy - 8), Vector2(4, 3)), Color8(255, 250, 200))   # 이마 등
+	ci.draw_colored_polygon(PackedVector2Array([o + Vector2(7, hy - 8), o + Vector2(30, hy - 14), o + Vector2(30, hy + 2), o + Vector2(7, hy - 5)]), Color(1.0, 0.95, 0.7, 0.12))
+
+
+## 곡괭이(손잡이 끝 at, 각도 a: 0이면 오른쪽).
+static func pickaxe(ci: CanvasItem, at: Vector2, a: float) -> void:
+	var dir := Vector2(cos(a), sin(a))
+	var tip: Vector2 = at + dir * 18.0
+	ci.draw_line(at, tip, K, 4.0)
+	ci.draw_line(at, tip, Color8(150, 104, 60), 2.0)
+	var side := Vector2(-dir.y, dir.x)
+	ci.draw_line(tip - side * 7.0 + dir * 2.0, tip + side * 7.0 + dir * 2.0, K, 4.0)
+	ci.draw_line(tip - side * 6.0 + dir * 2.0, tip + side * 6.0 + dir * 2.0, Color8(176, 182, 196), 2.0)
+
+
 ## 알바 한 명(용사 차림 + 펫): 원정 창의 그림과 아침에 던전으로 나가는 모습이 같이 쓴다.
-static func hero(ci: CanvasItem, o: Vector2, pet: PrizeData, t: float, step: int = 0) -> void:
-	hero_back(ci, o)
-	draw(ci, o, {"step": step})
+static func hero(ci: CanvasItem, o: Vector2, pet: PrizeData, t: float, step: int = 0, miner: bool = false, tool: bool = true, arms: StringName = &"down") -> void:
+	if not miner:
+		hero_back(ci, o)
+	draw(ci, o, {"step": step, "arms": arms})
 	face(ci, o, 1)
-	hero_front(ci, o)
+	if miner:
+		miner_front(ci, o, 0.0, tool)
+	else:
+		hero_front(ci, o, 0.0, tool)
 	if pet:   # 펫: 옆에서 둥실
 		PrizeArt.draw(ci, pet, o + Vector2(-20, -14 + roundf(sin(t * 4.0) * 2.0)), 1)

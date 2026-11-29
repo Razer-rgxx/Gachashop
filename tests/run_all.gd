@@ -57,7 +57,7 @@ func _day(r: ShopRules) -> void:
 
 
 func _data() -> void:
-	check(d.prizes.size() == 53, "인형 53종(시리즈 7 × 6, 레시피 6, 보물 5)")
+	check(d.prizes.size() == 55, "인형 55종(시리즈 7 × 6, 레시피 8, 보물 5)")
 	var looks: Dictionary = {}
 	var dup: int = 0
 	for p in d.prizes:
@@ -78,7 +78,7 @@ func _data() -> void:
 	for p in d.prizes:
 		check(p.treasure == (p.series == &""), "보물만 시리즈가 없다: " + p.display_name)
 	for sd in d.series:
-		check(d.new_rules().series_items((sd as SeriesData).id).size() in [5, 6], "시리즈마다 다섯이나 여섯: " + (sd as SeriesData).display_name)
+		check(d.new_rules().series_items((sd as SeriesData).id).size() in [5, 6, 8], "시리즈마다 다섯·여섯(던전 원정대는 여덟): " + (sd as SeriesData).display_name)
 	for st in d.stories:
 		var S: StoryData = st
 		check(d.shop.regular_names.has(S.regular) and S.wants.size() == 3 and S.lines.size() == 3 and S.thanks.size() == 3 and S.rewards.size() == 3, "단골 이야기 세 장: " + S.regular)
@@ -733,6 +733,24 @@ func _heroes() -> void:
 		hard._run_dungeons()
 		fails += 0 if hard.dungeon_log[0].ok else 1
 	check(fails >= 12, "힘이 모자라면 대개 빈손(%d/20)" % fails)
+	# 광부: 갱도만 간다
+	var mr := d.new_rules(45)
+	mr.day = 3
+	mr.start_day()
+	var mc := mr._new_customer(Customer.Kind.MINER)
+	mc.hireable = true
+	check(mr.hire(mc.id) and mr.is_miner(0) and (mr.dungeon_def(mr.heroes[0].dungeon) as DungeonData).mine, "광부 차림 손님을 채용하면 갱도로 간다")
+	mr.set_dungeon(0, &"slime_cave")
+	check((mr.dungeon_def(mr.heroes[0].dungeon) as DungeonData).mine, "광부는 던전에 못 보낸다")
+	mr._run_dungeons()
+	var ores: bool = true
+	for m in mr.dungeon_log[0].mats:
+		ores = ores and [&"copper_ore", &"iron_ore", &"mana_crystal"].has(m)
+	check(mr.dungeon_log[0].ok and ores and mr.dungeon_log[0].job == &"miner", "갱도에서 광물을 캐 온다")
+	var hj := d.new_rules(46)
+	hj.heroes.append({"name": "용사", "job": &"hero", "pet": &"", "dungeon": &"slime_cave", "rolls": 0})
+	hj.set_dungeon(0, &"deep_shaft")
+	check(hj.heroes[0].dungeon == &"slime_cave", "용사는 갱도에 못 보낸다")
 	# 레시피
 	var c := d.new_rules(43)
 	var rec: RecipeData = c.recipe_defs[0]

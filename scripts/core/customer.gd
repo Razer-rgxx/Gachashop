@@ -3,7 +3,7 @@ extends RefCounted
 ## 손님 한 명(규칙 상태). 화면은 id로 찾아 그린다.
 
 enum State { WALK_IN, ROLLING, LEAVING, GONE, WAITING }   ## WAITING: 빈 기계를 기다리며 줄에 선다
-enum Kind { GUEST, REGULAR, INSPECTOR, THIEF, HERO }   ## HERO: 용사 차림(가끔 일자리를 찾는다)
+enum Kind { GUEST, REGULAR, INSPECTOR, THIEF, HERO, MINER }   ## HERO 용사 차림, MINER 광부 차림(가끔 일자리를 찾는다)
 
 var id: int = 0
 var kind: int = Kind.GUEST
