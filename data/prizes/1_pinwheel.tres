@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"pinwheel"
-display_name = "종이 바람개비"
+display_name = "서풍 바람개비"
 grade = 1
 cost = 1
 treasure = false

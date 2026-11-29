@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"musicbox"
-display_name = "오르골"
+display_name = "잠든 아이의 오르골"
 grade = 3
 cost = 9
 treasure = false

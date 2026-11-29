@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"marble"
-display_name = "유리구슬"
+display_name = "별똥 구슬"
 grade = 1
 cost = 1
 treasure = false

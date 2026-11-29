@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"heirloom_pen"
-display_name = "아버지의 만년필"
+display_name = "아버지의 마지막 만년필"
 grade = 5
 cost = 0
 treasure = true

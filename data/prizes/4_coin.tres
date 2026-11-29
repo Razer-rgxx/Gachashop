@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"coin"
-display_name = "옛 금화"
+display_name = "가라앉은 왕국 금화"
 grade = 4
 cost = 25
 treasure = false

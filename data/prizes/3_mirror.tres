@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"mirror"
-display_name = "자개 손거울"
+display_name = "남의 얼굴 손거울"
 grade = 3
 cost = 9
 treasure = false

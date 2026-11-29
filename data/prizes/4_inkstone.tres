@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"inkstone"
-display_name = "청자 연적"
+display_name = "구름 담은 청자 연적"
 grade = 4
 cost = 25
 treasure = false

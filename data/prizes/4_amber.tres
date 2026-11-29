@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"amber"
-display_name = "벌레 든 호박"
+display_name = "천년 잠든 호박"
 grade = 4
 cost = 25
 treasure = false

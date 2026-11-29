@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"watch"
-display_name = "은 회중시계"
+display_name = "거꾸로 가는 시계"
 grade = 3
 cost = 9
 treasure = false
