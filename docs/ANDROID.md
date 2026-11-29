@@ -8,4 +8,4 @@
 4. **프로젝트 → 내보내기 → Android → 프로젝트 내보내기**(디버그로 내보내면 서명이 쉽다) → `build/android/gachashop.apk`.
 5. 폰에 APK를 옮겨 설치한다(출처를 알 수 없는 앱 허용).
 
-웹판은 `gh-pages` 가지에 있고 https://razer-rgxx.github.io/Gachashop/ 에서 돈다(Settings → Pages → gh-pages).
+웹판은 내보낸 뒤 `python3 tools/web_cachebust.py build/web <커밋>`로 게임 파일 주소에 판 번호를 붙여(폰 브라우저가 예전 index.pck를 다시 쓰지 않게) `gh-pages` 가지에 올린다. 웹판은 `gh-pages` 가지에 있고 https://razer-rgxx.github.io/Gachashop/ 에서 돈다(Settings → Pages → gh-pages).
