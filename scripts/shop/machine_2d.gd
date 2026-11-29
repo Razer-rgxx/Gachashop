@@ -72,9 +72,12 @@ func _draw() -> void:
 		var k: float = 1.0 - _rumble_t / _rumble_len
 		var a: float = roundf(1.0 + k * 2.0)
 		draw_set_transform(Vector2(roundf(_fx_rng.randf_range(-a, a)), roundf(_fx_rng.randf_range(-a * 0.5, 0))))
-	# 받침
-	draw_rect(Rect2(-30, -48, 60, 48), BODY_DARK)
-	draw_rect(Rect2(-28, -48, 56, 44), BODY)
+	# 받침(꾸미기의 기계 색이 있으면 그 색)
+	var body: Color = BODY
+	if rules and rules.skin != &"" and rules.decor_defs.has(rules.skin):
+		body = (rules.decor_defs[rules.skin] as DecorData).color
+	draw_rect(Rect2(-30, -48, 60, 48), body.darkened(0.3))
+	draw_rect(Rect2(-28, -48, 56, 44), body)
 	draw_rect(Rect2(-30, -52, 60, 6), GOLD)
 	draw_rect(Rect2(-12, -16, 24, 12), Color8(40, 18, 18))   # 경품 나오는 구멍
 	draw_rect(Rect2(16, -40, 6, 3), Color8(40, 18, 18))      # 동전 구멍

@@ -11,15 +11,30 @@ const WOOD := Color8(120, 78, 48)
 const WOOD_DARK := Color8(86, 54, 34)
 const SIGN := Color8(222, 206, 160)
 
+var rules: ShopRules
+var _t: float = 0.0
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	queue_redraw()   # 카운터 시계 바늘
+
+
+## 카운터 위 시계(누르면 장터): 자리.
+const CLOCK: Vector2 = Vector2(318, 252)
+
 
 func _draw() -> void:
 	var L := ShopLayout
 	draw_rect(Rect2(0, L.FLOOR_BOTTOM, L.SCREEN.x, 200), Color8(16, 12, 14))   # 문 밖(아래 단추 띠 뒤)
 	var w: float = L.SCREEN.x
-	# 뒤 벽: 세로 판자
-	draw_rect(Rect2(0, L.WALL_TOP, w, L.FLOOR_TOP - L.WALL_TOP), WALL)
+	# 뒤 벽: 세로 판자(벽지를 사면 그 색)
+	var wall_c: Color = WALL
+	if rules and rules.wall != &"" and rules.decor_defs.has(rules.wall):
+		wall_c = (rules.decor_defs[rules.wall] as DecorData).color
+	draw_rect(Rect2(0, L.WALL_TOP, w, L.FLOOR_TOP - L.WALL_TOP), wall_c)
 	for x in range(0, int(w), 24):
-		draw_rect(Rect2(x, L.WALL_TOP, 1, L.FLOOR_TOP - L.WALL_TOP), WALL_DARK)
+		draw_rect(Rect2(x, L.WALL_TOP, 1, L.FLOOR_TOP - L.WALL_TOP), wall_c.darkened(0.25))
 	draw_rect(Rect2(0, L.FLOOR_TOP - 6, w, 6), WOOD_DARK)   # 걸레받이
 	# 선반(오른쪽 위)과 그 위 작은 상자들
 	draw_rect(Rect2(250, 104, 90, 4), WOOD)
@@ -55,6 +70,17 @@ func _draw() -> void:
 	draw_rect(c, WOOD_DARK)
 	draw_rect(Rect2(c.position, Vector2(c.size.x, 10)), WOOD)
 	draw_rect(Rect2(c.position.x + 8, c.position.y + 30, 28, 18), Color8(60, 60, 64))   # 돈통
+	# 카운터 위 탁상시계(누르면 장터가 열린다): 하루가 지난 만큼 바늘이 돈다, 가볍게 숨 쉬는 테두리
+	var ck: Vector2 = CLOCK
+	draw_rect(Rect2(ck + Vector2(-9, 8), Vector2(18, 4)), WOOD_DARK)
+	draw_circle(ck, 10.0, Color8(222, 176, 82))
+	draw_circle(ck, 8.0, Color8(240, 232, 210))
+	var k: float = (rules.clock / rules.day_length()) if rules and rules.open else 1.0
+	var a: float = -PI / 2.0 + k * TAU
+	draw_line(ck, ck + Vector2(cos(a), sin(a)) * 6.0, Color8(40, 30, 30), 2.0)
+	draw_line(ck, ck + Vector2(0, -4), Color8(40, 30, 30), 1.0)
+	var glow: float = 0.35 + 0.35 * absf(sin(_t * 2.0))
+	draw_arc(ck, 12.0, 0, TAU, 24, Color(1.0, 0.85, 0.5, glow), 1.0)
 	# 천장 전구
 	draw_rect(Rect2(L.LAMP.x - 1, L.WALL_TOP, 2, L.LAMP.y - L.WALL_TOP), Color8(30, 26, 24))
 	draw_rect(Rect2(L.LAMP.x - 4, L.LAMP.y - 2, 8, 8), Color8(255, 220, 150))

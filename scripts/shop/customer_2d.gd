@@ -42,6 +42,10 @@ func setup(customer: Customer, hope_start: float) -> void:
 		_coat = Color8(24, 24, 28)
 	if c.vip:   # 유명인: 흰 정장
 		_coat = Color8(230, 226, 214)
+	if c.kind == Customer.Kind.THIEF:   # 좀도둑: 검은 후드
+		_coat = Color8(36, 34, 44)
+		_hair = Color8(36, 34, 44)
+		speed = 0.0   # shop이 정한다
 	_fx_rng.seed = c.id
 
 
@@ -169,6 +173,11 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2(0, hy + 7) + o, Vector2(1, 1)), eye)
 			draw_rect(Rect2(Vector2(1, hy + 8) + o, Vector2(2, 1)), eye)
 			draw_rect(Rect2(Vector2(3, hy + 7) + o, Vector2(1, 1)), eye)
+	if c.kind == Customer.Kind.THIEF:   # 눈만 보이는 복면, 살금살금
+		draw_rect(Rect2(Vector2(-5, hy) + o, Vector2(10, 10)), Color8(36, 34, 44))
+		draw_rect(Rect2(Vector2(0, hy + 4) + o, Vector2(4, 2)), Color8(236, 196, 160))
+		draw_rect(Rect2(Vector2(1, hy + 4) + o, Vector2(1, 1)), Color8(20, 16, 16))
+		draw_rect(Rect2(Vector2(-6, -22) + o, Vector2(6, 8)), Color8(110, 90, 60))   # 자루
 	if c.vip:   # 검은 선글라스와 금빛 모자
 		draw_rect(Rect2(Vector2(-1, hy + 3) + o, Vector2(6, 2)), Color8(16, 16, 18))
 		draw_rect(Rect2(Vector2(-6, hy - 3) + o, Vector2(12, 3)), Color8(222, 176, 82))

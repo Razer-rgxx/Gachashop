@@ -17,6 +17,8 @@ var band: TplNoticeBand
 var title: TplAreaTitle
 var _day: Label
 var event_label: Label
+var _top_bar: Control
+var _bottom_row: Control
 var _money: Label
 var rep: RepGauge
 var _clock: ProgressBar
@@ -80,6 +82,7 @@ static func button(t: String, size: int = 12) -> Button:
 
 func _top() -> void:
 	var bar := PanelContainer.new()
+	_top_bar = bar
 	bar.add_theme_stylebox_override("panel", panel_style(0.75))
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.offset_left = 6
@@ -130,6 +133,7 @@ func _top() -> void:
 
 func _bottom() -> void:
 	var row := HBoxContainer.new()
+	_bottom_row = row
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	row.offset_left = 6
 	row.offset_right = -6
@@ -160,6 +164,14 @@ func _process(_delta: float) -> void:
 	_clock.value = rules.clock / rules.day_length() * 100.0
 	_tick_inspector(get_process_delta_time())
 	_price_btn.text = "가격 %d원" % rules.price
+
+
+## 이 자리가 HUD(위 막대·아래 단추·검사관 띠) 위인가.
+func blocks(at: Vector2) -> bool:
+	for c in [_top_bar, _bottom_row, _ins]:
+		if c != null and (c as Control).visible and (c as Control).get_global_rect().has_point(at):
+			return true
+	return false
 
 
 func window_open() -> bool:
@@ -348,6 +360,7 @@ var _ins_left: float = -1.0
 var _restart_armed: bool = false
 ## 오늘 밤 경매(하루 결산 때 한 번 만든다).
 var auction: Auction
+var auction_day: int = -1
 var _music_btn: Button
 var music_on: bool = true
 
@@ -368,6 +381,7 @@ func open_day_end() -> void:
 	if not rules.regulars.is_empty():
 		box.add_child(label("내일 올 단골: " + ", ".join(rules.regulars), 12, Color8(120, 200, 140)))
 	auction = rules.new_auction()
+	auction_day = rules.day
 	var next := button("밤 장터로")
 	next.pressed.connect(open_store)
 	box.add_child(next)
@@ -378,10 +392,10 @@ func open_day_end() -> void:
 func _tabs(box: VBoxContainer, at: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var names: Array[String] = ["상점", "경매", "키우기", "부탁", "도감"]
-	var fns: Array[Callable] = [open_store, open_auction, open_upgrades, open_requests, open_collection]
-	for i in 5:
-		var b := button(names[i] + ("!" if i == 3 and _deliverable() > 0 else ""))
+	var names: Array[String] = ["상점", "경매", "키우기", "꾸미기", "부탁", "도감"]
+	var fns: Array[Callable] = [open_store, open_auction, open_upgrades, open_decor, open_requests, open_collection]
+	for i in 6:
+		var b := button(names[i] + ("!" if i == 4 and _deliverable() > 0 else ""))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 30)
 		if i == at:
@@ -395,6 +409,11 @@ func _tabs(box: VBoxContainer, at: int) -> void:
 
 
 func _open_shop_button(box: VBoxContainer) -> void:
+	if rules.open:   # 낮에 카운터 시계로 연 장터: 닫고 하던 날로
+		var back := button("돌아가기")
+		back.pressed.connect(_close)
+		box.add_child(back)
+		return
 	var open := button("가게 열기")
 	open.pressed.connect(func() -> void:
 		_close()
@@ -442,8 +461,12 @@ func open_store() -> void:
 			return
 		_close()
 		restart_pressed.emit())
-	box.add_child(again)
-	_open(box, "밤 장터", 2)
+	if rules.open:
+		again.queue_free()
+		_open(box, "장터", 1)
+	else:
+		box.add_child(again)
+		_open(box, "밤 장터", 2)
 
 
 ## 경매: 오늘 밤 물건 하나. 입찰자들과 값을 올린다. 망설이는 입찰자가 단서.
@@ -451,6 +474,9 @@ func open_auction() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	_tabs(box, 1)
+	if auction == null or auction_day != rules.day:   # 날마다 하나(낮에 열어도 같은 물건)
+		auction = rules.new_auction()
+		auction_day = rules.day
 	var a: Auction = auction
 	var p: PrizeData = a.prize_data()
 	box.add_child(label(("★ " if p.treasure else "") + p.display_name, 24, rules.data.grade_colors[p.grade]))
@@ -482,7 +508,7 @@ func open_auction() -> void:
 		row.add_child(quit)
 		box.add_child(row)
 	_open_shop_button(box)
-	_open(box, "밤 장터")
+	_open(box, "장터" if rules.open else "밤 장터")
 
 
 func _deliverable() -> int:
@@ -499,7 +525,7 @@ var _last_thanks: String = ""
 func open_requests() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	_tabs(box, 3)
+	_tabs(box, 4)
 	if _last_thanks != "":
 		var t := label(_last_thanks, 12, Color8(120, 210, 120))
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -539,7 +565,7 @@ func open_requests() -> void:
 	if not any:
 		box.add_child(label("지금 부탁한 단골이 없다. 단골은 가게에 올 때 부탁한다.", 12, MUTED))
 	_open_shop_button(box)
-	_open(box, "밤 장터")
+	_open(box, "장터" if rules.open else "밤 장터")
 	_last_thanks = ""
 
 
@@ -547,7 +573,7 @@ func open_requests() -> void:
 func open_collection() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
-	_tabs(box, 4)
+	_tabs(box, 5)
 	var done: Array = rules.completed_series()
 	for sd in rules.series_defs:
 		var S: SeriesData = sd
@@ -580,7 +606,56 @@ func open_collection() -> void:
 		var known: bool = rules.collected.has(id) or lost
 		box.add_child(label(("★ " + p.display_name if known else "???") + (" (잃음)" if lost else ""), 12, Color(0.95, 0.45, 0.35) if lost else (rules.data.grade_colors[5] if known else MUTED)))
 	_open_shop_button(box)
-	_open(box, "밤 장터")
+	_open(box, "장터" if rules.open else "밤 장터")
+
+
+## 꾸미기: 돈으로 가게 모습을 바꾼다(작은 보너스). 기계 색·벽지는 산 것 중 하나를 골라 쓴다.
+func open_decor() -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	_tabs(box, 3)
+	box.add_child(label("가진 돈 %d원" % rules.money, 12, GOLD))
+	var defs: Array = rules.decor_defs.values()
+	defs.sort_custom(func(x: DecorData, y: DecorData) -> bool: return x.order < y.order)
+	for dc in defs:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var sw := ColorRect.new()
+		sw.color = dc.color
+		sw.custom_minimum_size = Vector2(10, 24)
+		row.add_child(sw)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var owned_it: bool = rules.decor.has(dc.id)
+		var using: bool = rules.skin == dc.id or rules.wall == dc.id
+		col.add_child(label(dc.display_name + ("  (쓰는 중)" if using else ""), 12, GOLD if owned_it else TEXT))
+		var dd := label(dc.desc, 12, MUTED)
+		dd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dd.custom_minimum_size.x = 200
+		col.add_child(dd)
+		row.add_child(col)
+		var did: StringName = dc.id
+		var b: Button
+		if not owned_it:
+			b = button("%d원" % dc.cost)
+			b.disabled = rules.money < dc.cost
+			b.pressed.connect(func() -> void:
+				if rules.buy_decor(did):
+					open_decor())
+		elif dc.slot == &"skin" or dc.slot == &"wall":
+			b = button("빼기" if using else "쓰기")
+			b.pressed.connect(func() -> void:
+				rules.equip_decor(did)
+				open_decor())
+		else:
+			b = button("있음")
+			b.disabled = true
+		b.custom_minimum_size = Vector2(56, 30)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(b)
+		box.add_child(row)
+	_open_shop_button(box)
+	_open(box, "장터" if rules.open else "밤 장터")
 
 
 ## 가게 키우기: 돈으로 단계를 올린다. 전단지는 내일 하루.
@@ -629,7 +704,7 @@ func open_upgrades() -> void:
 	fl.add_child(fb)
 	box.add_child(fl)
 	_open_shop_button(box)
-	_open(box, "밤 장터")
+	_open(box, "장터" if rules.open else "밤 장터")
 
 
 ## 가격 창(2026-11-29 사용자: "+-가 뭔지 모르겠다"): 막대와 설명, 손님이 오는 빠르기가 지금 값과 견줘 어떻게 되는지.
