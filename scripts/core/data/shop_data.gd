@@ -1,0 +1,54 @@
+class_name ShopData
+extends Resource
+## 가게 규칙의 수치(첫 값). 표지판 확률, 손님, 평판, 검사관, 단골.
+
+@export var grade_names: PackedStringArray = ["흔함", "괜찮음", "귀함", "진귀", "보물", "가보"]
+@export var grade_colors: PackedColorArray = [Color(0.6, 0.6, 0.6), Color(0.45, 0.75, 0.45), Color(0.4, 0.6, 0.95), Color(0.7, 0.45, 0.95), Color(0.98, 0.78, 0.3), Color(0.95, 0.35, 0.3)]
+## 표지판 확률 1/N(등급 1~5). 0번(흔함)은 나머지.
+@export var sign_odds: PackedInt32Array = [0, 3, 7, 20, 80, 400]
+## rig(실제 배수)의 범위.
+@export var rig_min: float = 0.0
+@export var rig_max: float = 1.5
+
+@export_group("하루")
+@export var day_length: float = 180.0          ## 초
+@export var start_money: int = 60
+@export var start_reputation: float = 50.0     ## 0~100
+@export var price_min: int = 1
+@export var price_max: int = 10
+@export var start_price: int = 3
+## 첫날 기계에 든 경품과 창고의 경품(id).
+@export var start_stock: PackedStringArray = ["marble", "marble", "pinwheel", "pinwheel", "whistle", "top", "keyring", "watch", "heirloom_pen"]
+@export var start_owned: PackedStringArray = ["marble", "pinwheel", "mouse", "heirloom_ring", "heirloom_cat"]
+
+@export_group("손님")
+@export var arrive_base: float = 0.11          ## 초당 손님(평판 50, 끌림 1, 값 3일 때)
+@export var max_customers: int = 6
+@export var walk_in_time: float = 2.5          ## 문에서 기계까지
+@export var roll_time: float = 1.6             ## 한 번 돌리는 데
+@export var budget_min: int = 6
+@export var budget_max: int = 30
+@export var hope_start: float = 10.0
+@export var hope_loss: float = 1.6             ## 꽝(흔함) 한 번에 줄어드는 기대
+@export var hope_gain: PackedFloat32Array = [0.0, 1.5, 4.0, 8.0, 14.0, 20.0]
+@export var price_hope: float = 0.35           ## 값 1당 꽝 한 번에 더 줄어드는 기대(비쌀수록 빨리 실망)
+@export var lure_per_grade: PackedFloat32Array = [0.6, 0.7, 0.85, 1.0, 1.35, 1.8]   ## 기계에 든 가장 좋은 등급의 끌림
+@export var cheap_lure: float = 0.08           ## 값이 start_price보다 1 쌀 때마다 손님 +8%
+
+@export_group("평판")
+@export var rep_happy: float = 2.0             ## 기분 좋게 떠남
+@export var rep_angry: float = 3.0             ## 화나서 떠남(속았다고 느낀 몫을 곱한다)
+@export var rep_jackpot: float = 5.0           ## 진귀 이상을 뽑으면(구경꾼)
+@export var rep_cap: float = 100.0
+
+@export_group("검사관")
+@export var inspector_from_day: int = 2
+@export var inspector_chance: float = 0.7      ## 하루에 올 확률
+@export var inspector_walk: float = 12.0       ## 들어와서 기계까지(이 동안 되돌리면 넘어간다)
+@export var inspector_fine: float = 0.4        ## 걸리면 가진 돈의 몫
+@export var inspector_rep: float = 30.0
+@export var rig_tolerance: float = 0.95        ## 이보다 낮은 rig(귀함 이상)가 있으면 걸린다
+
+@export_group("단골")
+@export var regular_chance: float = 0.35       ## 기분 좋게 떠난 손님이 단골이 될 확률
+@export var regular_bonus: float = 1.5         ## 단골이 진귀 이상을 뽑으면 평판 배수

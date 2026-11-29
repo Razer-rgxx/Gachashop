@@ -1,0 +1,11 @@
+class_name PrizeData
+extends Resource
+## 경품 한 종류(표 한 줄).
+
+@export var id: StringName = &""
+@export var display_name: String = ""
+@export_range(0, 5) var grade: int = 0
+## 사 오는 값(상점)과 손님이 느끼는 값어치.
+@export var cost: int = 1
+## 가게의 보물(한 번 잃으면 다시 살 수 없다).
+@export var treasure: bool = false

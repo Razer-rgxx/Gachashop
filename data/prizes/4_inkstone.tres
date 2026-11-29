@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"inkstone"
+display_name = "청자 연적"
+grade = 4
+cost = 25
+treasure = false

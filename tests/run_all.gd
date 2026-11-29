@@ -1,0 +1,205 @@
+extends SceneTree
+## 규칙 테스트: godot --headless --path . -s tests/run_all.gd  (실패가 있으면 종료 코드 1)
+
+var _pass: int = 0
+var _fail: int = 0
+var d: GameData
+
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		_pass += 1
+	else:
+		_fail += 1
+		printerr("실패: ", what)
+
+
+func _init() -> void:
+	d = GameData.load_default()
+	_data()
+	_chances()
+	_determinism()
+	_fallback()
+	_rig_lowers_jackpots()
+	_treasure_lost()
+	_inspector()
+	_reputation_honest_vs_stingy()
+	_lure()
+	_shop_ops()
+	_day_end_regulars()
+	print("통과 %d, 실패 %d" % [_pass, _fail])
+	quit(1 if _fail > 0 else 0)
+
+
+func _day(r: ShopRules) -> void:
+	r.start_day()
+	var n: int = 0
+	while r.open and n < 100000:
+		r.step()
+		n += 1
+
+
+func _data() -> void:
+	check(d.prizes.size() == 15, "경품 15종")
+	var t: int = 0
+	for p in d.prizes:
+		t += 1 if p.treasure else 0
+		check(p.treasure == (p.grade == 5), "가보만 보물: " + p.display_name)
+	check(t == 3, "보물 셋")
+	var r := d.new_rules()
+	for id in r.stock + r.owned:
+		check(r.prizes.has(id), "시작 경품 id가 표에 있다: " + id)
+
+
+func _chances() -> void:
+	var r := d.new_rules()
+	var s := r.sign_chances()
+	var sum: float = 0.0
+	for v in s:
+		sum += v
+	check(absf(sum - 1.0) < 0.0001, "표지판 확률 합 1")
+	check(absf(s[5] - 1.0 / 400.0) < 1e-6 and absf(s[1] - 1.0 / 3.0) < 1e-6, "표지판 1/N")
+	r.set_rig(5, 0.0)
+	check(r.real_chances()[5] == 0.0, "rig 0이면 그 등급은 안 나온다")
+	r.set_rig(4, 9.0)
+	check(r.rig[4] == d.shop.rig_max, "rig는 범위 안으로")
+
+
+func _determinism() -> void:
+	var a := d.new_rules(42)
+	var b := d.new_rules(42)
+	_day(a)
+	_day(b)
+	check(a.state_hash() == b.state_hash() and a.money == b.money, "같은 시드면 같은 하루")
+	var c := d.new_rules(43)
+	_day(c)
+	check(c.state_hash() != a.state_hash(), "다른 시드면 다른 하루")
+
+
+func _fallback() -> void:
+	var r := d.new_rules(5)
+	r.stock.clear()
+	r.stock.append(&"top")   # 귀함 하나뿐
+	var got: StringName = r._take_prize(5)
+	check(got == &"top", "가보가 없으면 있는 아래 등급을 준다")
+	check(r._take_prize(5) == &"", "기계가 비면 꽝")
+
+
+func _count_jackpots(rig3: float, seed_value: int) -> int:
+	var r := d.new_rules(seed_value)
+	for g in range(3, 6):
+		r.set_rig(g, rig3)
+	var n: int = 0
+	for i in 20000:
+		if r.roll_grade() >= 3:
+			n += 1
+	return n
+
+
+func _rig_lowers_jackpots() -> void:
+	var honest: int = _count_jackpots(1.0, 9)
+	var stingy: int = _count_jackpots(0.3, 9)
+	var expect: float = 20000.0 * (1.0 / 20.0 + 1.0 / 80.0 + 1.0 / 400.0)
+	check(absf(float(honest) - expect) < expect * 0.12, "정직하면 표지판대로(%d / %.0f)" % [honest, expect])
+	check(stingy < honest * 0.45, "짜게 하면 진귀 이상이 줄어든다(%d < %d)" % [stingy, honest])
+
+
+func _treasure_lost() -> void:
+	var r := d.new_rules(3)
+	r.stock.clear()
+	r.stock.append(&"heirloom_pen")
+	for g in 5:
+		r.set_rig(g, 0.0)
+	r.set_rig(5, 1.5)
+	r.data = r.data.duplicate()
+	r.data.sign_odds = PackedInt32Array([0, 3, 7, 20, 80, 1])   # 시험: 가보가 늘 나온다
+	var lost: Array = []
+	var jp: Array = []
+	r.treasure_lost.connect(func(id: StringName) -> void: lost.append(id))
+	r.jackpot.connect(func(_c: Customer, g: int, _id: StringName) -> void: jp.append(g))
+	var rep0: float = r.reputation
+	r.start_day()
+	var c := r._new_customer(Customer.Kind.GUEST)
+	c.budget = 100
+	r._set_state(c, Customer.State.ROLLING)
+	r._roll(c)
+	check(lost == [&"heirloom_pen"] and jp == [5], "가보 대박이면 보물을 잃는다")
+	check(not r.stock.has(&"heirloom_pen") and r.reputation > rep0, "보물은 기계에서 빠지고 평판은 오른다")
+	check(c.state == Customer.State.LEAVING, "대박 손님은 들고 떠난다")
+
+
+func _inspector() -> void:
+	for revert in [false, true]:
+		var r := d.new_rules(11)
+		r.day = 3
+		r.money = 100
+		r.start_day()
+		r.inspector_at = 1.0
+		r.set_rig(4, 0.2)
+		var res: Array = []
+		r.inspected.connect(func(caught: bool, fine: int) -> void: res.append([caught, fine]))
+		var rep0: float = r.reputation
+		var t: int = 0
+		while res.is_empty() and t < 30 * 30:
+			if revert and r.clock > 5.0:
+				r.set_rig(4, 1.0)   # 걸어오는 동안 되돌린다
+			r.step()
+			t += 1
+		if revert:
+			check(res.size() == 1 and res[0][0] == false, "걸어오는 동안 되돌리면 넘어간다")
+		else:
+			check(res.size() == 1 and res[0][0] == true and r.money < 100 + r.stats.income and r.reputation < rep0, "조작이 걸리면 벌금과 평판 감소")
+
+
+func _reputation_honest_vs_stingy() -> void:
+	var honest: float = 0.0
+	var stingy: float = 0.0
+	var angry_h: float = 0.0
+	var angry_s: float = 0.0
+	for s in 6:
+		var a := d.new_rules(100 + s)
+		_day(a)
+		honest += a.reputation
+		angry_h += float(a.stats.angry) / maxf(1.0, float(a.stats.angry + a.stats.happy))
+		var b := d.new_rules(100 + s)
+		for g in range(1, 6):
+			b.set_rig(g, 0.2)
+		_day(b)
+		stingy += b.reputation
+		angry_s += float(b.stats.angry) / maxf(1.0, float(b.stats.angry + b.stats.happy))
+	check(stingy < honest, "짜게 하면 하루 끝 평판이 낮다(%.1f < %.1f)" % [stingy / 6.0, honest / 6.0])
+	check(angry_s > angry_h, "짜게 하면 화나서 떠나는 비율이 높다(%.0f%% > %.0f%%)" % [angry_s / 6.0 * 100.0, angry_h / 6.0 * 100.0])
+
+
+func _lure() -> void:
+	var r := d.new_rules()
+	var with_treasure: float = r.arrive_rate()
+	r.take(&"heirloom_pen")
+	var without: float = r.arrive_rate()
+	check(with_treasure > without, "보물을 넣으면 손님이 더 온다")
+	r.set_price(1)
+	check(r.arrive_rate() > without, "값이 싸면 손님이 더 온다")
+
+
+func _shop_ops() -> void:
+	var r := d.new_rules()
+	r.money = 10
+	check(not r.buy(&"heirloom_cat"), "보물은 살 수 없다")
+	check(r.buy(&"watch") and r.money == 1 and r.owned.has(&"watch"), "사면 창고로")
+	check(not r.buy(&"top"), "돈이 모자라면 못 산다")
+	check(r.put(&"watch") and r.stock.has(&"watch"), "창고 → 기계")
+	check(r.take(&"watch") and r.owned.has(&"watch"), "기계 → 창고")
+	check(not r.put(&"coin"), "없는 것은 못 넣는다")
+
+
+func _day_end_regulars() -> void:
+	var r := d.new_rules(77)
+	var ended: Array = []
+	r.day_ended.connect(func() -> void: ended.append(1))
+	_day(r)
+	check(ended.size() == 1 and not r.open and r.day == 2 and r.customers.is_empty(), "하루가 끝나면 닫고 다음 날")
+	check(r.stats.rolls > 10, "하루에 손님이 돌린다(%d번)" % r.stats.rolls)
+	print("  하루 결과(시드 77): 돌림 %d, 수입 %d, 대박 %d, 좋음 %d, 화남 %d, 평판 %.1f" % [r.stats.rolls, r.stats.income, r.stats.jackpots, r.stats.happy, r.stats.angry, r.reputation])
+	var reg: int = r.regulars.size()
+	r.start_day()
+	check(r._regulars_today.size() == reg, "단골은 다음 날 다시 온다(%d명)" % reg)
