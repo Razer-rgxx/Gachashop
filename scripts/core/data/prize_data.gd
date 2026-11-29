@@ -13,6 +13,8 @@ extends Resource
 @export var auction_only: bool = false
 ## 시리즈(도감 세트). 비면 없음(보물).
 @export var series: StringName = &""
+## 레시피로만 만든다(상점·경매에 안 나온다).
+@export var recipe_only: bool = false
 
 ## 인형 모양(화면만, `PrizeArt`가 20×20 픽셀로 짓는다). 등급 2(파랑) 이상은 종류마다 모양이 모두 다르다.
 ## shape: blob·robot·ghost·fish·slime·bird·octo·dragon·capsule

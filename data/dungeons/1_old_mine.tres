@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DungeonData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/dungeon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"old_mine"
+display_name = "버려진 광산"
+desc = "무너진 갱도 깊이 광석과 골렘이 잠들어 있다."
+need = 3
+money_min = 15
+money_max = 30
+mats = PackedStringArray("iron_ore", "mana_crystal", "old_bone", "golem_core")
+weights = PackedInt32Array(4, 3, 2, 1)
+order = 1

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DungeonData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/dungeon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"slime_cave"
+display_name = "얕은 슬라임 굴"
+desc = "말랑한 것들이 사는 굴. 초보도 다녀온다."
+need = 1
+money_min = 8
+money_max = 15
+mats = PackedStringArray("slime_goo", "bat_wing", "old_bone", "iron_ore")
+weights = PackedInt32Array(5, 3, 3, 1)
+order = 0

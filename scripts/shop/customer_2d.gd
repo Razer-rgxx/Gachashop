@@ -165,6 +165,8 @@ func _draw() -> void:
 		head = body
 	if face == -1 and c.kind != Customer.Kind.THIEF:
 		head = SKIN_ANGRY.lightened(0.35)
+	if c.kind == Customer.Kind.HERO:
+		PersonArt.hero_back(self, o, sag)
 	PersonArt.draw(self, o, {"step": step, "sag": sag, "arms": arms, "body": body, "head": head}, lift)
 	var hy: float = PersonArt.HEAD_Y + sag
 	if c.kind == Customer.Kind.THIEF:   # 복면 사이로 눈만, 등에 자루
@@ -189,6 +191,17 @@ func _draw() -> void:
 		draw_rect(Rect2(o + Vector2(-5, hy - 12), Vector2(10, 5)), Color8(222, 176, 82))
 	if look != &"":
 		PersonArt.deco(self, o, look, look_color, sag)
+	if c.kind == Customer.Kind.HERO:
+		PersonArt.hero_front(self, o, sag)
+		if c.hireable and not leaving:   # 일자리를 찾는다: 머리 위 구인 쪽지(누르면 채용)
+			var py: float = hy - 30.0 + roundf(sin(_t * 4.0) * 2.0)
+			draw_rect(Rect2(o + Vector2(-7, py - 1), Vector2(14, 16)), PersonArt.K)
+			draw_rect(Rect2(o + Vector2(-6, py), Vector2(12, 14)), Color8(244, 232, 196))
+			for i in 3:
+				draw_rect(Rect2(o + Vector2(-4, py + 3 + i * 3), Vector2(8 - (i % 2) * 3, 1)), Color8(120, 100, 80))
+			draw_circle(o + Vector2(0, py), 2.0, Color8(220, 60, 60))   # 압정
+			draw_rect(Rect2(o + Vector2(9, py + 2), Vector2(2, 6)), Color8(250, 210, 90))   # 느낌표
+			draw_rect(Rect2(o + Vector2(9, py + 10), Vector2(2, 2)), Color8(250, 210, 90))
 	if held != null and leaving:   # 뽑은 인형을 머리 위로
 		PrizeArt.draw(self, held, o + Vector2(8, -46 + sag), 1)
 	# 덧붙는 것: 땀(실망), 김(화남), 반짝임(대박)

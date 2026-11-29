@@ -129,12 +129,11 @@ func _ready() -> void:
 			floor_items.pop("+%d원" % reward, v.position, Color8(120, 210, 120))
 		sfx.play(&"stomp", -8.0)
 		_say("좀도둑을 잡았다! 사례금 %d원" % reward, 2.5))
-	rules.soothed.connect(func(c: Customer) -> void:
-		var v: Customer2D = _views.get(c.id)
-		if v:
-			v.react(1)
-			floor_items.pop("사탕", v.position + Vector2(4, -20), Color8(250, 160, 200))
-		sfx.play(&"pop", -12.0))
+	rules.hero_entered.connect(func(c: Customer) -> void:
+		_say("용사 차림의 손님이 일자리를 찾는다! 눌러서 알바로 채용" if c.hireable else "용사 차림의 손님이 들어왔다", 3.5))
+	rules.hired.connect(func(nm: String) -> void:
+		sfx.play(&"cheer", -10.0)
+		_say("%s을(를) 알바로 채용했다! 밤 장터 \"원정\"에서 던전에 보내자" % nm, 3.5))
 	rules.request_made.connect(func(nm: String, id: StringName, _line: String) -> void:
 		_say("%s의 부탁 · %s (밤 장터 부탁)" % [nm, (rules.prizes[id] as PrizeData).display_name], 3.5))
 	rules.series_completed.connect(func(sd: SeriesData) -> void:
@@ -172,10 +171,18 @@ func _start_day() -> void:
 	hud.day_money0 = rules.money
 	hud.day_rep0 = rules.reputation
 	hud.title.show_title("%d일째" % rules.day)
+	for i in rules.heroes.size():   # 알바가 펫을 데리고 던전으로 나간다
+		var hw := HeroWalker.new()
+		hw.position = Vector2(286, 420)
+		hw.to = ShopLayout.DOOR + Vector2(-20 + i * 14, 0)
+		hw.delay = 0.8 + i * 1.1
+		var pid: StringName = rules.heroes[i].pet
+		hw.pet = rules.prizes.get(pid) if pid != &"" else null
+		_people.add_child(hw)
 	if rules.inspector_at >= 0.0:
 		get_tree().create_timer(2.4).timeout.connect(func() -> void: _say("소문: 오늘 검사관이 손님으로 변장해 온다 · 수첩을 꺼내는 손님을 조심", 4.0))
 	if rules.day == 1:   # 첫날 길잡이(띠에 하나씩)
-		var tips: Array[String] = ["손님이 기계를 돌리면 돈이 들어온다", "확률: 표지판 몰래 실제 확률을 바꾼다", "가격: 싸면 손님이 많이 온다", "경품: 보물을 넣으면 손님이 몰리지만 잃을 수 있다", "평판 막대가 오른쪽일수록 손님이 많이 온다", "기계를 누르면 창고에서 경품을 채운다", "바닥의 캡슐 껍데기·동전을 눌러 치우고 줍자", "실망한 손님을 누르면 사탕(1원)", "카운터의 시계를 누르면 언제든 장터"]
+		var tips: Array[String] = ["손님이 기계를 돌리면 돈이 들어온다", "확률: 표지판 몰래 실제 확률을 바꾼다", "가격: 싸면 손님이 많이 온다", "경품: 보물을 넣으면 손님이 몰리지만 잃을 수 있다", "평판 막대가 오른쪽일수록 손님이 많이 온다", "기계를 누르면 창고에서 경품을 채운다", "바닥의 캡슐 껍데기·동전을 눌러 치우고 줍자", "카운터의 시계를 누르면 언제든 장터"]
 		for i in tips.size():
 			get_tree().create_timer(3.5 + i * 3.6).timeout.connect(func() -> void: _say(tips[i], 3.3))
 
@@ -388,7 +395,7 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## 누른 자리의 것을 한다. 순서: 대박 캡슐(바꿔치기) → 좀도둑 → 동전 → 껍데기 → 손님(사탕) → 기계(채우기) → 카운터 시계(장터).
+## 누른 자리의 것을 한다. 순서: 대박 캡슐(바꿔치기) → 좀도둑 → 동전 → 껍데기 → 용사 손님(채용) → 기계(채우기) → 카운터 시계(장터).
 func _tap(at: Vector2) -> bool:
 	for c in rules.customers:
 		if c.pending == &"":
@@ -422,10 +429,7 @@ func _tap(at: Vector2) -> bool:
 			continue
 		var d: Vector2 = at - v.position
 		if absf(d.x) <= 11.0 and d.y >= -42.0 and d.y <= 6.0:
-			if rules.soothe(c.id):
-				return true
-			if c.soothed:
-				floor_items.pop("이미 줬다", v.position + Vector2(0, -20), Color8(200, 200, 200))
+			if c.kind == Customer.Kind.HERO and rules.hire(c.id):
 				return true
 	for m in machines:
 		if Rect2(m.position + Vector2(-34, -120), Vector2(68, 136)).has_point(at):

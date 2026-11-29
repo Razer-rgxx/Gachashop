@@ -29,14 +29,19 @@ signal jackpot_pending(c: Customer, grade: int, prize: StringName)   ## swap_win
 signal swapped(c: Customer, old: StringName, new: StringName, noticed: bool, caught: bool, fine: int)
 signal goal_reached(target: int, bonus: int)
 signal expanded(stage: int)
+## 용사 알바와 던전(2026-11-29)
+signal hero_entered(c: Customer)
+signal hired(name: String)
+signal hero_rolled(index: int, prize: StringName, became_pet: bool)
+signal dungeons_done(log: Array)
+signal crafted(prize: StringName)
 ## 시리즈를 다 모았다
 signal series_completed(s: SeriesData)
-## 손으로 하는 일: 캡슐 껍데기·동전이 떨어졌다, 좀도둑이 들어왔다·잡혔다, 사탕, 채우기
+## 손으로 하는 일: 캡슐 껍데기·동전이 떨어졌다, 좀도둑이 들어왔다·잡혔다, 채우기
 signal trash_dropped(id: int, by: Customer)
 signal coin_dropped(id: int, amount: int, by: Customer)
 signal thief_entered(c: Customer)
 signal thief_caught(c: Customer, reward: int)
-signal soothed(c: Customer)
 
 const TICK: float = 1.0 / 30.0
 const JACKPOT_GRADE: int = 3
@@ -86,6 +91,13 @@ var inspector_at: float = -1.0       ## 오늘 검사관이 들어올 시각(없
 var stats: Dictionary = {}           ## 오늘: rolls, income, jackpots, angry, happy, lost
 
 var stage: int = 0                   ## 가게 넓히기 단계(0 = 골목 뽑기방)
+var material_defs: Dictionary = {}  ## id → MaterialData
+var dungeon_defs: Array = []         ## DungeonData(order 순)
+var recipe_defs: Array = []          ## RecipeData(order 순)
+var heroes: Array = []               ## 알바: {name, pet(경품 id, 펫), dungeon(id), rolls(오늘 뽑은 수)}
+var mats: Dictionary = {}            ## 재료 id → 개수
+var dungeon_log: Array = []          ## 어젯밤 원정 결과: {name, dungeon, ok, money, mats}
+var _hero_at: float = -1.0
 var _next_id: int = 1
 var _arrive_acc: float = 0.0
 var _regulars_today: Array[String] = []
@@ -99,6 +111,10 @@ func _init(d: ShopData, prize_list: Array, seed_value: int = 1, upgrade_list: Ar
 		decor_defs[(dc as DecorData).id] = dc
 	for st in extras.get("stories", []):
 		story_defs[(st as StoryData).regular] = st
+	for m in extras.get("materials", []):
+		material_defs[(m as MaterialData).id] = m
+	dungeon_defs = extras.get("dungeons", [])
+	recipe_defs = extras.get("recipes", [])
 	for u in upgrade_list:
 		upgrade_defs[(u as UpgradeData).id] = u
 	for p in prize_list:
@@ -151,6 +167,9 @@ func note_collected() -> void:
 	var before: Array = completed_series()
 	for id in owned + stock + showcase:
 		collected[id] = true
+	for h in heroes:   # 알바의 펫도 가진 것
+		if h.pet != &"":
+			collected[h.pet] = true
 	for sd in completed_series():
 		if not before.has(sd):
 			series_completed.emit(sd)
@@ -243,18 +262,6 @@ func pick_coin(id: int) -> int:
 	return amt
 
 
-## 손님에게 사탕(기대 회복, 손님마다 한 번).
-func soothe(cid: int) -> bool:
-	for c in customers:
-		if c.id == cid and not c.soothed and (c.state == Customer.State.WAITING or c.state == Customer.State.ROLLING) and c.kind != Customer.Kind.INSPECTOR and c.kind != Customer.Kind.THIEF and money >= data.candy_cost:
-			money -= data.candy_cost
-			c.hope += data.candy_hope
-			c.soothed = true
-			soothed.emit(c)
-			return true
-	return false
-
-
 ## 기계에 닿기 전의 좀도둑을 잡는다.
 func catch_thief(cid: int) -> bool:
 	for c in customers:
@@ -331,7 +338,7 @@ func _roll_store() -> void:
 	var rest: Array = []
 	for id in prizes:
 		var p: PrizeData = prizes[id]
-		if p.treasure or p.auction_only:
+		if p.treasure or p.auction_only or p.recipe_only:
 			continue
 		(cheap if p.grade == 1 else rest).append(id)
 	cheap.sort()
@@ -366,6 +373,9 @@ func start_day() -> void:
 		inspector_at = rng.randf_range(day_length() * 0.15, day_length() * 0.75)
 	_regulars_today = regulars.duplicate()
 	regulars.clear()
+	_hero_at = -1.0
+	if day >= data.hero_from_day and rng.randf() < data.hero_chance:
+		_hero_at = rng.randf_range(day_length() * 0.1, day_length() * 0.7)
 	flyer_today = flyer_next
 	flyer_next = false
 	trash.clear()   # 밤사이 쓸었다
@@ -407,7 +417,7 @@ func take(id: StringName) -> bool:
 ## 상점에서 산다(하루 사이). 보물은 살 수 없다.
 func buy(id: StringName) -> bool:
 	var p: PrizeData = prizes.get(id)
-	if p == null or p.treasure or p.auction_only:
+	if p == null or p.treasure or p.auction_only or p.recipe_only:
 		return false
 	if not store_today.is_empty() and not store_today.has(id):
 		return false
@@ -563,6 +573,11 @@ func step() -> void:
 		v.vip = true
 		v.budget = data.budget_max * 3
 		v.hope += 10.0
+	if _hero_at >= 0.0 and clock >= _hero_at:
+		_hero_at = -1.0
+		var h := _new_customer(Customer.Kind.HERO)
+		h.hireable = heroes.size() < data.hero_max and rng.randf() < data.hero_hire_chance
+		hero_entered.emit(h)
 	if inspector_at >= 0.0 and clock >= inspector_at:
 		inspector_at = -1.0
 		var ins := _new_customer(Customer.Kind.INSPECTOR)   # 손님으로 변장: 줄에 서서 돌리고, 돌릴 때마다 확률을 본다
@@ -815,6 +830,152 @@ func swap(cid: int) -> bool:
 	return false
 
 
+# ---------------------------------------------------------------- 용사 알바와 던전
+
+## 일자리를 찾는 용사 차림 손님을 채용한다(가게를 나가 알바가 된다).
+func hire(cid: int) -> bool:
+	if heroes.size() >= data.hero_max:
+		return false
+	for c in customers:
+		if c.id != cid or c.kind != Customer.Kind.HERO or not c.hireable or c.state == Customer.State.LEAVING or c.state == Customer.State.GONE:
+			continue
+		if c.pending != &"":   # 대박 캡슐을 들고 있었으면 기계로 되돌린다
+			stock.append(c.pending)
+			c.got.erase(c.pending)
+			c.pending = &""
+		var name: String = _hero_name()
+		heroes.append({"name": name, "pet": &"", "dungeon": (dungeon_defs[0] as DungeonData).id if not dungeon_defs.is_empty() else &"", "rolls": 0})
+		c.hireable = false
+		c.machine = -1
+		_set_state(c, Customer.State.LEAVING)
+		customer_left.emit(c, 0)
+		hired.emit(name)
+		return true
+	return false
+
+
+func _hero_name() -> String:
+	for n in data.hero_names:
+		var used: bool = false
+		for h in heroes:
+			used = used or h.name == n
+		if not used:
+			return n
+	return "알바 %d" % (heroes.size() + 1)
+
+
+## 알바의 힘: 1 + 펫(가장 좋은 캡슐) 등급의 힘.
+func hero_power(i: int) -> int:
+	var pet: StringName = heroes[i].pet
+	var g: int = (prizes[pet] as PrizeData).grade if pet != &"" and prizes.has(pet) else 0
+	return 1 + data.pet_power[g]
+
+
+## 알바에게 가게 기계에서 캡슐을 뽑게 한다(실제 확률·기계 속 경품 그대로). 펫보다 좋으면 새 펫이 되고 옛 펫은 창고로.
+func hero_roll(i: int) -> StringName:
+	if i < 0 or i >= heroes.size() or money < data.hero_roll_cost or int(heroes[i].rolls) >= data.hero_rolls_per_day:
+		return &""
+	money -= data.hero_roll_cost
+	heroes[i].rolls = int(heroes[i].rolls) + 1
+	var g: int = roll_grade()
+	var id: StringName = _take_prize(g) if g > 0 else &""
+	var became: bool = false
+	if id != &"":
+		var old: StringName = heroes[i].pet
+		var og: int = (prizes[old] as PrizeData).grade if old != &"" else 0
+		if (prizes[id] as PrizeData).grade > og:
+			if old != &"":
+				owned.append(old)
+			heroes[i].pet = id
+			became = true
+		else:
+			owned.append(id)
+		note_collected()
+	hero_rolled.emit(i, id, became)
+	return id
+
+
+func set_dungeon(i: int, id: StringName) -> void:
+	if i >= 0 and i < heroes.size():
+		heroes[i].dungeon = id
+
+
+func dungeon_def(id: StringName) -> DungeonData:
+	for d in dungeon_defs:
+		if (d as DungeonData).id == id:
+			return d
+	return null
+
+
+## 하루가 끝나면 알바마다 던전을 돈다: 품삯을 내고, 힘이 need 이상이면 늘, 아니면 힘/need 확률로 돈과 재료를 가져온다.
+func _run_dungeons() -> void:
+	dungeon_log.clear()
+	if heroes.is_empty():
+		return
+	money = maxi(0, money - data.hero_wage * heroes.size())
+	for i in heroes.size():
+		var h: Dictionary = heroes[i]
+		h.rolls = 0
+		var d: DungeonData = dungeon_def(h.dungeon)
+		if d == null:
+			continue
+		var pw: int = hero_power(i)
+		var ok: bool = pw >= d.need or rng.randf() < float(pw) / float(d.need)
+		var got_money: int = 0
+		var got: Array = []
+		if ok:
+			got_money = roundi(float(rng.randi_range(d.money_min, d.money_max)) * (1.0 + 0.15 * float(pw - 1)))
+			var total: int = 0
+			for w in d.weights:
+				total += w
+			for k in mini(6, 1 + pw / 2):
+				var r: int = rng.randi_range(1, total)
+				for j in d.mats.size():
+					r -= d.weights[j]
+					if r <= 0:
+						var m := StringName(d.mats[j])
+						mats[m] = int(mats.get(m, 0)) + 1
+						got.append(m)
+						break
+			money += got_money
+		dungeon_log.append({"name": h.name, "dungeon": d.id, "ok": ok, "money": got_money, "mats": got, "pet": h.pet})
+	dungeons_done.emit(dungeon_log)
+
+
+## 레시피에 필요한 재료 수(id → 개수).
+static func needs_of(r: RecipeData) -> Dictionary:
+	var n: Dictionary = {}
+	for m in r.needs:
+		n[StringName(m)] = int(n.get(StringName(m), 0)) + 1
+	return n
+
+
+func can_craft(r: RecipeData) -> bool:
+	if money < r.cost:
+		return false
+	var n: Dictionary = needs_of(r)
+	for m in n:
+		if int(mats.get(m, 0)) < int(n[m]):
+			return false
+	return true
+
+
+## 재료로 레시피 인형을 만든다(창고로).
+func craft(r: RecipeData) -> bool:
+	if not can_craft(r):
+		return false
+	var n: Dictionary = needs_of(r)
+	for m in n:
+		mats[m] = int(mats[m]) - int(n[m])
+		if int(mats[m]) <= 0:
+			mats.erase(m)
+	money -= r.cost
+	owned.append(r.result)
+	note_collected()
+	crafted.emit(r.result)
+	return true
+
+
 ## 오늘의 목표 수입.
 func goal() -> int:
 	return roundi(float(data.goal_base + data.goal_per_day * (day - 1)) * (1.0 + data.goal_stage * stage))
@@ -950,6 +1111,7 @@ func _end_day() -> void:
 			c.state = Customer.State.GONE
 	customers.clear()
 	_roll_store()
+	_run_dungeons()
 	day += 1   # 먼저 올린다: 받는 쪽은 rules.day - 1이 끝난 날
 	day_ended.emit()
 
@@ -958,7 +1120,7 @@ func _end_day() -> void:
 func to_dict() -> Dictionary:
 	return {"v": 1, "day": day, "money": money, "reputation": reputation, "stock": Array(stock).map(func(x): return String(x)),
 		"owned": Array(owned).map(func(x): return String(x)), "rig": Array(rig), "price": price, "regulars": Array(regulars),
-		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "stage": stage, "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
+		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "stage": stage, "heroes": heroes.map(func(h): return {"name": h.name, "pet": String(h.pet), "dungeon": String(h.dungeon), "rolls": h.rolls}), "mats": _str_keys(mats), "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
 
 
 ## 2026-11-29 경품을 인형으로 다시 지으며 바뀐 id(옛 저장을 옮긴다).
@@ -1012,6 +1174,15 @@ func from_dict(d: Dictionary) -> void:
 		if String((e as EventData).id) == String(d.get("event", "")):
 			event = e
 	stage = clampi(int(d.get("stage", 0)), 0, data.expand_costs.size())
+	heroes.clear()
+	for h in d.get("heroes", []):
+		var pet: StringName = _mig(h.get("pet", ""))
+		heroes.append({"name": String(h.get("name", "알바")), "pet": pet if prizes.has(pet) else &"", "dungeon": StringName(h.get("dungeon", "")), "rolls": int(h.get("rolls", 0))})
+	mats.clear()
+	var mv: Dictionary = d.get("mats", {})
+	for k in mv:
+		if material_defs.has(StringName(k)) and int(mv[k]) > 0:
+			mats[StringName(k)] = int(mv[k])
 	money = int(d.get("money", money))
 	reputation = float(d.get("reputation", reputation))
 	price = clampi(int(d.get("price", price)), data.price_min, data.price_max)
@@ -1037,6 +1208,13 @@ func from_dict(d: Dictionary) -> void:
 		rng.state = String(d.get("state", str(rng.state))).to_int()
 
 
+static func _str_keys(x: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in x:
+		out[String(k)] = x[k]
+	return out
+
+
 static func _str_dict(x: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for k in x:
@@ -1046,7 +1224,7 @@ static func _str_dict(x: Dictionary) -> Dictionary:
 
 ## 결정성 확인용.
 func state_hash() -> int:
-	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today, String(event.id) if event else "", collected.size(), store_today, story, requests, trash, coins, decor, skin, stage]
+	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today, String(event.id) if event else "", collected.size(), store_today, story, requests, trash, coins, decor, skin, stage, heroes, mats]
 	for c in customers:
 		parts.append([c.id, c.kind, c.state, snappedf(c.t, 0.001), c.budget, snappedf(c.hope, 0.001), c.rolls, c.best, c.machine])
 	return hash(var_to_str(parts))

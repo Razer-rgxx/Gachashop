@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MaterialData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/material_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mana_crystal"
+display_name = "마나 결정"
+rarity = 2
+shape = &"crystal"
+main = Color(0.314, 0.784, 0.910, 1)
+sub = Color(0.816, 0.957, 1.000, 1)

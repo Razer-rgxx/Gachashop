@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"slime_knight"
+display_name = "슬라임 기사"
+grade = 2
+cost = 3
+treasure = false
+auction_only = false
+recipe_only = true
+series = &"quest"
+shape = &"slime"
+ears = &"none"
+face = &"angry"
+acc = &"armor"
+main = Color(0.439, 0.816, 0.439, 1)
+sub = Color(0.690, 0.722, 0.784, 1)

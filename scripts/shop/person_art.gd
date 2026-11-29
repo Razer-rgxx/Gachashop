@@ -157,3 +157,34 @@ static func bubble(ci: CanvasItem, o: Vector2, p: PrizeData, a: float, heart: bo
 		var hp: Vector2 = c + Vector2(10, -12)
 		for d in [Vector2(-2, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 2), Vector2(-3, 1), Vector2(2, 1), Vector2(-2, 2), Vector2(1, 2), Vector2(-1, 3)]:
 			ci.draw_rect(Rect2(hp + d, Vector2(2, 2)), Color(0.95, 0.3, 0.4, a))
+
+
+## 용사 차림(2026-11-29): 등 뒤 붉은 망토(몸보다 먼저), 투구와 등에 멘 검(몸 다음).
+static func hero_back(ci: CanvasItem, o: Vector2, sag: float = 0.0) -> void:
+	ci.draw_colored_polygon(PackedVector2Array([o + Vector2(-8, -23 + sag), o + Vector2(8, -23 + sag), o + Vector2(14, -2 + sag), o + Vector2(-14, -2 + sag)]), K)
+	ci.draw_colored_polygon(PackedVector2Array([o + Vector2(-7, -22 + sag), o + Vector2(7, -22 + sag), o + Vector2(13, -3 + sag), o + Vector2(-13, -3 + sag)]), Color8(176, 40, 48))
+	ci.draw_rect(Rect2(o + Vector2(-12, -6 + sag), Vector2(24, 3)), Color8(130, 28, 36))
+
+
+static func hero_front(ci: CanvasItem, o: Vector2, sag: float = 0.0) -> void:
+	var hy: float = HEAD_Y + sag
+	# 등의 검(오른쪽 어깨 위로 손잡이)
+	ci.draw_line(o + Vector2(-6, -12 + sag), o + Vector2(9, -38 + sag), K, 4.0)
+	ci.draw_line(o + Vector2(-5, -13 + sag), o + Vector2(8, -37 + sag), Color8(200, 206, 216), 2.0)
+	ci.draw_rect(Rect2(o + Vector2(5, -36 + sag), Vector2(6, 2)), Color8(222, 176, 82))
+	# 투구와 깃
+	ci.draw_rect(Rect2(o + Vector2(-8, hy - 9), Vector2(16, 7)), K)
+	ci.draw_rect(Rect2(o + Vector2(-7, hy - 8), Vector2(14, 5)), Color8(168, 174, 186))
+	ci.draw_rect(Rect2(o + Vector2(-7, hy - 8), Vector2(14, 1)), Color8(220, 224, 232))
+	ci.draw_rect(Rect2(o + Vector2(-2, hy - 14), Vector2(4, 6)), K)
+	ci.draw_rect(Rect2(o + Vector2(-1, hy - 13), Vector2(2, 5)), Color8(220, 60, 60))
+
+
+## 알바 한 명(용사 차림 + 펫): 원정 창의 그림과 아침에 던전으로 나가는 모습이 같이 쓴다.
+static func hero(ci: CanvasItem, o: Vector2, pet: PrizeData, t: float, step: int = 0) -> void:
+	hero_back(ci, o)
+	draw(ci, o, {"step": step})
+	face(ci, o, 1)
+	hero_front(ci, o)
+	if pet:   # 펫: 옆에서 둥실
+		PrizeArt.draw(ci, pet, o + Vector2(-20, -14 + roundf(sin(t * 4.0) * 2.0)), 1)

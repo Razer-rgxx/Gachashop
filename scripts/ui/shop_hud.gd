@@ -423,6 +423,12 @@ func open_day_end() -> void:
 	box.add_child(label("번 돈  %+d원  (지금 %d원)" % [dm, rules.money], 12, Color8(120, 210, 120) if dm >= 0 else Color8(235, 110, 95)))
 	box.add_child(label("평판  %+d  (지금 %d)" % [roundi(dr), roundi(rules.reputation)], 12, Color8(120, 210, 120) if dr >= 0.0 else Color8(235, 110, 95)))
 	box.add_child(label("손님이 %d번 돌렸고, 대박이 %d번 터졌다" % [s.rolls, s.jackpots], 12))
+	if not rules.dungeon_log.is_empty():
+		_log_seen = false
+		box.add_child(label("알바 원정 (품삯 %d원)" % (rules.data.hero_wage * rules.heroes.size()), 12, GOLD))
+		for e in rules.dungeon_log:
+			var dd: DungeonData = rules.dungeon_def(e.dungeon)
+			box.add_child(label(("%s · %s: +%d원, 재료 %d개" % [e.name, dd.display_name if dd else "", e.money, (e.mats as Array).size()]) if e.ok else ("%s · %s: 빈손으로 돌아왔다(힘이 모자라다)" % [e.name, dd.display_name if dd else ""]), 12, Color8(120, 210, 120) if e.ok else Color8(235, 110, 95)))
 	box.add_child(label("기분 좋게 간 손님 %d · 화나서 간 손님 %d" % [s.happy, s.angry], 12))
 	box.add_child(label("바꿔치기 %d번 · 목표 %s" % [int(s.get("swaps", 0)), "달성!" if s.get("goal_hit", false) else "못 채움"], 12, Color8(120, 210, 120) if s.get("goal_hit", false) else MUTED))
 	for id in s.lost:
@@ -439,12 +445,14 @@ func open_day_end() -> void:
 
 ## 밤 장터 위쪽 탭: 상점 / 경매 / 가게 키우기.
 func _tabs(box: VBoxContainer, at: int) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	var names: Array[String] = ["상점", "경매", "키우기", "꾸미기", "부탁", "도감"]
-	var fns: Array[Callable] = [open_store, open_auction, open_upgrades, open_decor, open_requests, open_collection]
-	for i in 6:
-		var b := button(names[i] + ("!" if i == 4 and _deliverable() > 0 else ""))
+	var row := GridContainer.new()   # 탭이 일곱이라 두 줄(4 + 3)
+	row.columns = 4
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	var names: Array[String] = ["상점", "경매", "키우기", "꾸미기", "부탁", "도감", "원정"]
+	var fns: Array[Callable] = [open_store, open_auction, open_upgrades, open_decor, open_requests, open_collection, open_expedition]
+	for i in names.size():
+		var b := button(names[i] + ("!" if (i == 4 and _deliverable() > 0) or (i == 6 and not rules.dungeon_log.is_empty() and not _log_seen) else ""))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 30)
 		if i == at:
@@ -480,7 +488,7 @@ func open_store() -> void:
 	if rules.event and rules.event.store_mult < 1.0:
 		box.add_child(label("도매상 할인! 오늘 밤 %d%% 싸다" % roundi((1.0 - rules.event.store_mult) * 100.0), 12, Color8(120, 210, 120)))
 	var seen: Dictionary = {}
-	var list: Array = rules.prizes.values().filter(func(p: PrizeData) -> bool: return not p.treasure and not p.auction_only and (rules.store_today.is_empty() or rules.store_today.has(p.id)))
+	var list: Array = rules.prizes.values().filter(func(p: PrizeData) -> bool: return not p.treasure and not p.auction_only and not p.recipe_only and (rules.store_today.is_empty() or rules.store_today.has(p.id)))
 	list.sort_custom(func(a: PrizeData, b: PrizeData) -> bool: return a.grade < b.grade or (a.grade == b.grade and String(a.id) < String(b.id)))
 	for p in list:
 		var row := HBoxContainer.new()
@@ -904,3 +912,154 @@ func _tick_inspector(delta: float) -> void:
 	_ins_label.text = ("검사관 도착까지 %d초" % ceili(_ins_left)) + ("" if honest else " · 조작 들킴!")
 	_ins_btn.disabled = honest
 	_ins_btn.text = "정직함" if honest else "되돌리기"
+
+
+# ---------------------------------------------------------------- 원정(용사 알바, 2026-11-29)
+
+var _log_seen: bool = true
+var _hero_msg: String = ""
+
+
+## 원정: 알바(용사 + 펫), 알바 뽑기, 던전 고르기, 어젯밤 결과, 재료, 인형 레시피.
+func open_expedition() -> void:
+	_log_seen = true
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	_tabs(box, 6)
+	box.add_child(_wrap(label("가진 돈 %d원 · 알바 %d/%d · 품삯 하루 %d원씩" % [rules.money, rules.heroes.size(), rules.data.hero_max, rules.data.hero_wage], 12, GOLD), 300))
+	if _hero_msg != "":
+		box.add_child(_wrap(label(_hero_msg, 12, Color8(120, 210, 120)), 300))
+	if rules.heroes.is_empty():
+		var t := label("용사 차림의 손님이 가끔 온다. 머리 위에 구인 쪽지가 있으면(25%) 눌러서 알바로 채용하자. 알바는 밤마다 던전을 돌아 돈과 재료를 가져온다.", 12, MUTED)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = 300
+		box.add_child(t)
+	for i in rules.heroes.size():
+		box.add_child(_hero_row(i))
+	# 재료
+	box.add_child(label("재료", 12, GOLD))
+	var mg := GridContainer.new()
+	mg.columns = 4
+	mg.add_theme_constant_override("h_separation", 6)
+	var any: bool = false
+	for id in rules.material_defs:
+		var n: int = int(rules.mats.get(id, 0))
+		var m: MaterialData = rules.material_defs[id]
+		var cell := HBoxContainer.new()
+		var ic := MaterialArt.micon(m, 24)
+		if n == 0:
+			ic.modulate = Color(0, 0, 0, 0.45)
+		cell.add_child(ic)
+		cell.add_child(label("×%d" % n, 12, TEXT if n > 0 else MUTED))
+		cell.tooltip_text = m.display_name
+		mg.add_child(cell)
+		any = any or n > 0
+	box.add_child(mg)
+	if not any:
+		box.add_child(label("아직 없다 · 알바를 던전에 보내자", 12, MUTED))
+	# 레시피
+	box.add_child(label("인형 레시피 (던전 원정대)", 12, GOLD))
+	for r in rules.recipe_defs:
+		box.add_child(_recipe_row(r))
+	_open_shop_button(box)
+	_open(box, "장터" if rules.open else "밤 장터")
+
+
+func _hero_row(i: int) -> Control:
+	var h: Dictionary = rules.heroes[i]
+	var pan := PanelContainer.new()
+	pan.add_theme_stylebox_override("panel", panel_style(0.4))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	pan.add_child(row)
+	var hv := HeroView.new()
+	hv.pet = rules.prizes.get(h.pet) if h.pet != &"" else null
+	row.add_child(hv)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 3)
+	row.add_child(col)
+	var pet: PrizeData = hv.pet
+	col.add_child(_wrap(label("%s · 힘 %d" % [h.name, rules.hero_power(i)], 12, GOLD)))
+	col.add_child(_wrap(label("펫: " + (pet.display_name if pet else "없음 (캡슐을 뽑게 하자)"), 12, rules.data.grade_colors[pet.grade] if pet else MUTED)))
+	var left: int = rules.data.hero_rolls_per_day - int(h.rolls)
+	var rb := button("캡슐 뽑기 %d원 (남은 %d)" % [rules.data.hero_roll_cost, left])
+	rb.custom_minimum_size.y = 28
+	rb.disabled = left <= 0 or rules.money < rules.data.hero_roll_cost or rules.stock.is_empty()
+	var hi: int = i
+	rb.pressed.connect(func() -> void:
+		var got: StringName = rules.hero_roll(hi)
+		if got == &"":
+			_hero_msg = "%s: 꽝!" % h.name
+		else:
+			var gp: PrizeData = rules.prizes[got]
+			_hero_msg = ("%s: %s · 새 펫이 됐다! 힘 %d" % [h.name, gp.display_name, rules.hero_power(hi)]) if rules.heroes[hi].pet == got else ("%s: %s (창고로)" % [h.name, gp.display_name])
+		open_expedition())
+	col.add_child(rb)
+	var dr := HBoxContainer.new()
+	dr.add_theme_constant_override("separation", 3)
+	for dd in rules.dungeon_defs:
+		var d: DungeonData = dd
+		var b := button("%s %s" % [d.display_name.split(" ")[-1], "★".repeat(d.order + 1)])
+		b.custom_minimum_size = Vector2(0, 26)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = "%s · 힘 %d 필요 · %s" % [d.display_name, d.need, d.desc]
+		if h.dungeon == d.id:
+			b.add_theme_color_override("font_color", GOLD)
+			var st := panel_style(0.95)
+			st.border_color = GOLD
+			b.add_theme_stylebox_override("normal", st)
+		var did: StringName = d.id
+		b.pressed.connect(func() -> void:
+			rules.set_dungeon(hi, did)
+			open_expedition())
+		dr.add_child(b)
+	col.add_child(dr)
+	var cur: DungeonData = rules.dungeon_def(h.dungeon)
+	if cur:
+		var pw: int = rules.hero_power(i)
+		var chance: int = 100 if pw >= cur.need else roundi(float(pw) / float(cur.need) * 100.0)
+		col.add_child(_wrap(label("%s · 힘 %d 필요 · 성공 %d%% · %d~%d원" % [cur.display_name, cur.need, chance, cur.money_min, cur.money_max], 12, Color8(120, 210, 120) if chance >= 100 else Color8(235, 180, 95))))
+	return pan
+
+
+## 긴 글은 줄바꿈(창이 화면 밖으로 넓어지지 않게).
+func _wrap(l: Label, w: float = 190.0) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = w
+	return l
+
+
+func _recipe_row(r: RecipeData) -> Control:
+	var p: PrizeData = rules.prizes.get(r.result)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var known: bool = rules.collected.has(r.result)
+	var ic := PrizeArt.icon(p, 48)
+	if not known:
+		ic.modulate = Color(0, 0, 0, 0.55)
+	row.add_child(ic)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 1)
+	row.add_child(col)
+	col.add_child(label(p.display_name if known else "??? (%s)" % rules.data.grade_names[p.grade], 12, rules.data.grade_colors[p.grade]))
+	var need := HBoxContainer.new()
+	need.add_theme_constant_override("separation", 2)
+	var n: Dictionary = ShopRules.needs_of(r)
+	for m in n:
+		var md: MaterialData = rules.material_defs.get(m)
+		need.add_child(MaterialArt.micon(md, 24))
+		var have: int = int(rules.mats.get(m, 0))
+		need.add_child(label("%d/%d" % [have, n[m]], 12, Color8(120, 210, 120) if have >= int(n[m]) else MUTED))
+	col.add_child(need)
+	var b := button("만들기 %d원" % r.cost)
+	b.custom_minimum_size = Vector2(76, 30)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = not rules.can_craft(r)
+	b.pressed.connect(func() -> void:
+		if rules.craft(r):
+			_hero_msg = "%s을(를) 만들었다! 창고에 들어갔다" % p.display_name
+			open_expedition())
+	row.add_child(b)
+	return row

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MaterialData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/material_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bat_wing"
+display_name = "박쥐 날개"
+rarity = 1
+shape = &"wing"
+main = Color(0.353, 0.282, 0.439, 1)
+sub = Color(0.596, 0.471, 0.722, 1)

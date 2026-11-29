@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DungeonData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/dungeon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dragon_nest"
+display_name = "용의 둥지"
+desc = "산꼭대기 둥지. 힘센 펫 없이는 빈손으로 돌아온다."
+need = 6
+money_min = 30
+money_max = 60
+mats = PackedStringArray("mana_crystal", "golem_core", "phoenix_feather", "dragon_scale")
+weights = PackedInt32Array(3, 3, 2, 1)
+order = 2

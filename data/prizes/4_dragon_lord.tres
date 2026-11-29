@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dragon_lord"
+display_name = "드래곤 로드 인형"
+grade = 4
+cost = 25
+treasure = false
+auction_only = false
+recipe_only = true
+series = &"quest"
+shape = &"dragon"
+ears = &"horn"
+face = &"star"
+acc = &"cape"
+main = Color(0.251, 0.157, 0.345, 1)
+sub = Color(0.941, 0.753, 0.251, 1)

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MaterialData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/material_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"slime_goo"
+display_name = "슬라임 젤리"
+rarity = 1
+shape = &"goo"
+main = Color(0.439, 0.816, 0.376, 1)
+sub = Color(0.847, 0.973, 0.753, 1)

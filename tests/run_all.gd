@@ -41,6 +41,7 @@ func _init() -> void:
 	_requests()
 	_favs()
 	_hands2()
+	_heroes()
 	_hands()
 	_decor()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
@@ -56,7 +57,7 @@ func _day(r: ShopRules) -> void:
 
 
 func _data() -> void:
-	check(d.prizes.size() == 47, "인형 47종(시리즈 7 × 6, 보물 5)")
+	check(d.prizes.size() == 53, "인형 53종(시리즈 7 × 6, 레시피 6, 보물 5)")
 	var looks: Dictionary = {}
 	var dup: int = 0
 	for p in d.prizes:
@@ -553,13 +554,6 @@ func _hands() -> void:
 		check(r2.pick_coin(cid) == amt and r2.money == m0 + amt and r2.pick_coin(cid) == 0, "동전을 주우면 돈")
 	else:
 		check(false, "기분 좋은 손님이 동전을 흘린다")
-	# 사탕
-	var s := d.new_rules(15)
-	s.start_day()
-	var c := s._new_customer(Customer.Kind.GUEST)
-	c.state = Customer.State.WAITING
-	var h0: float = c.hope
-	check(s.soothe(c.id) and absf(c.hope - h0 - d.shop.candy_hope) < 0.01 and not s.soothe(c.id), "사탕은 손님마다 한 번, 기대 회복")
 	# 좀도둑 잡기
 	var t := d.new_rules(16)
 	t.day = 2
@@ -697,3 +691,63 @@ func _hands2() -> void:
 	var b := d.new_rules(35)
 	b.from_dict(dd)
 	check(b.stage == 1, "넓힌 단계는 저장된다")
+
+
+func _heroes() -> void:
+	var r := d.new_rules(41)
+	r.day = 3
+	r.start_day()
+	var h := r._new_customer(Customer.Kind.HERO)
+	check(not r.hire(h.id), "일자리를 안 찾는 용사는 채용 못 한다")
+	h.hireable = true
+	var names: Array = []
+	r.hired.connect(func(n: String) -> void: names.append(n))
+	check(r.hire(h.id) and r.heroes.size() == 1 and h.state == Customer.State.LEAVING and names.size() == 1, "구직 중인 용사를 누르면 알바가 된다")
+	check(r.hero_power(0) == 1, "펫이 없으면 힘 1")
+	# 알바 뽑기: 펫
+	r.money = 100
+	r.stock.clear()
+	r.stock.append_array([&"cat_night", &"owl_boss"])
+	r.data = r.data.duplicate()
+	r.data.sign_odds = PackedInt32Array([0, 1, 1, 100000, 100000, 100000])
+	var got: StringName = r.hero_roll(0)
+	check(got == &"cat_night" and r.heroes[0].pet == &"cat_night" and r.money == 100 - r.data.hero_roll_cost, "알바가 뽑은 첫 캡슐은 펫이 된다")
+	check(r.hero_power(0) == 1 + r.data.pet_power[2], "펫 등급만큼 힘이 오른다")
+	r.data.sign_odds = PackedInt32Array([0, 1, 1, 1, 100000, 100000])
+	r.hero_roll(0)
+	check(r.heroes[0].pet == &"owl_boss" and r.owned.has(&"cat_night"), "더 좋은 캡슐이 나오면 펫이 바뀌고 옛 펫은 창고로")
+	r.hero_roll(0)
+	check(r.hero_roll(0) == &"" and int(r.heroes[0].rolls) == r.data.hero_rolls_per_day, "하루에 뽑는 수는 정해져 있다")
+	# 던전
+	var logs: Array = []
+	r.dungeons_done.connect(func(l: Array) -> void: logs.append(l.duplicate(true)))
+	var m0: int = r.money
+	r._end_day()
+	var l0: Dictionary = logs[0][0]
+	check(logs.size() == 1 and l0.ok and l0.money > 0 and not (l0.mats as Array).is_empty(), "하루가 끝나면 던전에서 돈과 재료를 가져온다")
+	check(r.money == m0 - r.data.hero_wage + int(l0.money) and int(r.heroes[0].rolls) == 0, "품삯을 내고 뽑기 수는 새로")
+	var hard := d.new_rules(42)
+	hard.heroes.append({"name": "시험", "pet": &"", "dungeon": &"dragon_nest", "rolls": 0})
+	var fails: int = 0
+	for i in 20:
+		hard._run_dungeons()
+		fails += 0 if hard.dungeon_log[0].ok else 1
+	check(fails >= 12, "힘이 모자라면 대개 빈손(%d/20)" % fails)
+	# 레시피
+	var c := d.new_rules(43)
+	var rec: RecipeData = c.recipe_defs[0]
+	c.money = 100
+	check(not c.can_craft(rec), "재료가 없으면 못 만든다")
+	for m in rec.needs:
+		c.mats[StringName(m)] = int(c.mats.get(StringName(m), 0)) + 1
+	check(c.craft(rec) and c.owned.has(rec.result) and c.mats.is_empty() and c.collected.has(rec.result), "재료를 모으면 레시피 인형")
+	c._roll_store()
+	var leak: bool = false
+	for id in c.store_today:
+		leak = leak or (c.prizes[id] as PrizeData).recipe_only
+	check(not leak, "레시피 인형은 상점에 안 나온다")
+	# 저장
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(r.to_dict()))
+	var b := d.new_rules(44)
+	b.from_dict(dd)
+	check(b.heroes.size() == 1 and b.heroes[0].pet == &"owl_boss" and b.mats.size() == r.mats.size(), "알바·펫·재료는 저장된다")

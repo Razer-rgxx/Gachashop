@@ -8,6 +8,9 @@ var upgrades: Array[UpgradeData] = []
 var series: Array = []
 var events: Array = []
 var stories: Array = []
+var materials: Array = []
+var dungeons: Array = []
+var recipes: Array = []
 var decor: Array = []
 
 
@@ -35,6 +38,9 @@ static func load_default() -> GameData:
 	g.events = _load_dir("res://data/events")
 	g.stories = _load_dir("res://data/stories")
 	g.decor = _load_dir("res://data/decor")
+	g.materials = _load_dir("res://data/materials")
+	g.dungeons = _load_dir("res://data/dungeons")
+	g.recipes = _load_dir("res://data/recipes")
 	return g
 
 
@@ -52,4 +58,4 @@ static func _load_dir(path: String) -> Array:
 
 
 func new_rules(seed_value: int = 1) -> ShopRules:
-	return ShopRules.new(shop, prizes, seed_value, upgrades, {"series": series, "events": events, "stories": stories, "decor": decor})
+	return ShopRules.new(shop, prizes, seed_value, upgrades, {"series": series, "events": events, "stories": stories, "decor": decor, "materials": materials, "dungeons": dungeons, "recipes": recipes})

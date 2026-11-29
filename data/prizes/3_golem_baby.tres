@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"golem_baby"
+display_name = "아기 골렘"
+grade = 3
+cost = 9
+treasure = false
+auction_only = false
+recipe_only = true
+series = &"quest"
+shape = &"robot"
+ears = &"none"
+face = &"dot"
+acc = &"spots"
+main = Color(0.541, 0.518, 0.471, 1)
+sub = Color(0.439, 0.878, 0.941, 1)

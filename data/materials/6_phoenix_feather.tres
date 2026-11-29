@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MaterialData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/material_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"phoenix_feather"
+display_name = "불사조 깃털"
+rarity = 3
+shape = &"feather"
+main = Color(0.910, 0.282, 0.188, 1)
+sub = Color(0.973, 0.753, 0.251, 1)

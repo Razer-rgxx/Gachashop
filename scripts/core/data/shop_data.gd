@@ -52,8 +52,6 @@ extends Resource
 @export var coin_chance: float = 0.3           ## 기분 좋게 떠나는 손님이 동전을 흘릴 확률
 @export var coin_min: int = 1
 @export var coin_max: int = 4
-@export var candy_cost: int = 1                ## 사탕(손님을 눌러 달랜다)
-@export var candy_hope: float = 4.0
 @export var thief_walk: float = 6.0            ## 좀도둑이 문에서 기계까지(이 동안 누르면 잡는다)
 @export var thief_reward: int = 12
 @export var refill_to: int = 12                ## 기계를 누르면 창고에서 이만큼까지 채운다
@@ -98,3 +96,14 @@ extends Resource
 @export var goal_per_day: int = 15
 @export var goal_stage: float = 0.5
 @export var goal_bonus: float = 0.3            ## 목표를 넘으면 목표의 이 몫을 보너스로
+
+@export_group("용사 알바와 던전")
+@export var hero_from_day: int = 2
+@export var hero_chance: float = 0.6           ## 하루에 용사 차림 손님이 올 확률
+@export var hero_hire_chance: float = 0.25     ## 그 손님이 일자리를 찾을 확률(누르면 채용)
+@export var hero_max: int = 3                  ## 알바 최대
+@export var hero_wage: int = 6                 ## 하루 품삯(하루가 끝날 때)
+@export var hero_roll_cost: int = 5            ## 알바에게 캡슐을 뽑게 하는 값(가게 기계에서 뽑는다)
+@export var hero_rolls_per_day: int = 3
+@export var pet_power: PackedInt32Array = [0, 1, 2, 3, 5, 8]   ## 펫(가장 좋은 캡슐) 등급마다 힘 +
+@export var hero_names: PackedStringArray = ["견습 용사 루카", "방패 든 미라", "늦잠 기사 도윤", "떠돌이 검사 하나", "초보 마법사 테오", "활 쏘는 세린"]

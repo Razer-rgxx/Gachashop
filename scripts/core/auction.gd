@@ -28,6 +28,8 @@ func _init(r: ShopRules) -> void:
 		if p.auction_only and p.treasure:
 			if not r.owned.has(id) and not r.stock.has(id) and not r.showcase.has(id) and not r.lost_treasures.has(id):
 				treasures.append(id)
+		elif p.recipe_only:
+			continue
 		elif not p.treasure and not p.auction_only and p.grade == 3:
 			pool3.append(id)
 		elif not p.treasure and not p.auction_only and p.grade == 4:
