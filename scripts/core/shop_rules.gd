@@ -337,8 +337,8 @@ func _end_day() -> void:
 		if c.state != Customer.State.GONE:
 			c.state = Customer.State.GONE
 	customers.clear()
+	day += 1   # 먼저 올린다: 받는 쪽은 rules.day - 1이 끝난 날
 	day_ended.emit()
-	day += 1
 
 
 ## 결정성 확인용.
