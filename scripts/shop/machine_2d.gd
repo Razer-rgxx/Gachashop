@@ -12,6 +12,23 @@ var _angle: float = 0.0
 var _t: float = 0.0
 var _balls: Array = []   # [위치, 색, 반지름, 보물]
 var _sig: String = ""
+var _rumble_t: float = 0.0
+var _rumble_len: float = 1.0
+var _heat: Color = Color(0, 0, 0, 0)   ## 통이 달아오르는 색(대박)
+var _drain_t: float = 0.0              ## 보물을 잃은 뒤 잿빛으로 식는 시간
+var _fx_rng := RandomNumberGenerator.new()   # 꾸밈용
+
+
+## 대박: secs 동안 떨리고 통이 color로 달아오른다.
+func rumble(secs: float, color: Color) -> void:
+	_rumble_t = secs
+	_rumble_len = secs
+	_heat = color
+
+
+## 보물을 잃은 뒤: secs 동안 통이 잿빛으로 식는다.
+func drain(secs: float) -> void:
+	_drain_t = secs
 
 
 func spin() -> void:
@@ -23,6 +40,10 @@ func _process(delta: float) -> void:
 	if _spin > 0.0:
 		_spin = maxf(0.0, _spin - delta * 1.8)
 		_angle += delta * 10.0 * _spin
+	_rumble_t = maxf(0.0, _rumble_t - delta)
+	_drain_t = maxf(0.0, _drain_t - delta)
+	if _rumble_t <= 0.0:
+		_heat.a = maxf(0.0, _heat.a - delta * 1.5)
 	if rules and str(rules.stock) != _sig:
 		_sig = str(rules.stock)
 		_layout()
@@ -47,6 +68,10 @@ func _layout() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(-34, -4, 72, 8), Color(0, 0, 0, 0.35))   # 그림자
+	if _rumble_t > 0.0:   # 떨림: 점점 세게
+		var k: float = 1.0 - _rumble_t / _rumble_len
+		var a: float = roundf(1.0 + k * 2.0)
+		draw_set_transform(Vector2(roundf(_fx_rng.randf_range(-a, a)), roundf(_fx_rng.randf_range(-a * 0.5, 0))))
 	# 받침
 	draw_rect(Rect2(-30, -48, 60, 48), BODY_DARK)
 	draw_rect(Rect2(-28, -48, 56, 44), BODY)
@@ -62,6 +87,9 @@ func _draw() -> void:
 	# 유리 통
 	var c := Vector2(0, -84)
 	draw_circle(c, 32.0, Color(0.75, 0.85, 1.0, 0.12))
+	if _heat.a > 0.0:
+		var k2: float = 1.0 - _rumble_t / maxf(0.01, _rumble_len) if _rumble_t > 0.0 else 1.0
+		draw_circle(c, 31.0, Color(_heat, 0.45 * k2 * _heat.a))
 	for b in _balls:
 		var col: Color = b[1]
 		if b[3]:   # 보물은 천천히 반짝인다
@@ -71,3 +99,6 @@ func _draw() -> void:
 	draw_arc(c, 32.0, 0, TAU, 40, Color(0.85, 0.92, 1.0, 0.55), 2.0)
 	draw_arc(c + Vector2(-10, -10), 16.0, PI * 1.05, PI * 1.45, 8, Color(1, 1, 1, 0.7), 2.0)   # 유리 빛
 	draw_rect(Rect2(-8, -120, 16, 6), GOLD)   # 꼭지
+	if _drain_t > 0.0:   # 잿빛
+		draw_circle(c, 32.0, Color(0.15, 0.15, 0.17, 0.55 * minf(1.0, _drain_t)))
+	draw_set_transform(Vector2.ZERO)

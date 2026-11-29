@@ -24,6 +24,8 @@ var _act_t: float = 0.0
 var _stomp_t: float = 0.0
 var _t: float = 0.0
 var _fx_rng := RandomNumberGenerator.new()   # 꾸밈용
+## 대박 연출 동안 그 자리에 서 있는 남은 초(화면만, 규칙은 이미 떠난 것으로 셈).
+var hold_t: float = 0.0
 
 
 func setup(customer: Customer, hope_start: float) -> void:
@@ -69,12 +71,13 @@ func _process(delta: float) -> void:
 	if _act_t <= 0.0:
 		_act = ""
 	_stomp_t = maxf(0.0, _stomp_t - delta)
+	hold_t = maxf(0.0, hold_t - delta)
 	var want: Vector2 = spot
 	var leaving: bool = c.state == Customer.State.LEAVING or c.state == Customer.State.GONE
 	if leaving:
 		want = ShopLayout.DOOR
 	var d: Vector2 = want - position
-	_moving = d.length() > 1.0 and _stomp_t <= 0.0
+	_moving = d.length() > 1.0 and _stomp_t <= 0.0 and hold_t <= 0.0
 	if _moving:
 		var sp: float = speed * (1.25 if leaving and c.mood < 0 else 1.0)
 		position += d.normalized() * minf(d.length(), sp * delta)

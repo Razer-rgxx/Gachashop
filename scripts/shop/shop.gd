@@ -10,6 +10,7 @@ var _people: Node2D
 var _views: Dictionary = {}   # 손님 id → Customer2D
 var _acc: float = 0.0
 var _machine_glow: Glow
+var _fx: JackpotFx
 var _shake: float = 0.0
 var _shake_rng := RandomNumberGenerator.new()   # 꾸밈용
 
@@ -35,6 +36,11 @@ func _ready() -> void:
 	machine.rules = rules
 	machine.position = ShopLayout.MACHINE
 	_people.add_child(machine)
+	_fx = JackpotFx.new()
+	_fx.machine = machine
+	_fx.people = _people
+	add_child(_fx)
+	_fx.finished.connect(_on_fx_done)
 	hud = ShopHud.new()
 	add_child(hud)
 	hud.setup(rules)
@@ -43,10 +49,9 @@ func _ready() -> void:
 	rules.rolled.connect(_on_rolled)
 	rules.jackpot.connect(_on_jackpot)
 	rules.customer_left.connect(_on_left)
-	rules.treasure_lost.connect(func(id: StringName) -> void: hud.band.show_for("가게의 보물을 잃었다 · " + (rules.prizes[id] as PrizeData).display_name, 3.5))
-	rules.inspector_arrived.connect(func(_c: Customer) -> void: hud.band.show_for("검사관이 들어왔다! 확률을 되돌릴까?", 4.0))
+	rules.inspector_arrived.connect(func(_c: Customer) -> void: _say("검사관이 들어왔다! 확률을 되돌릴까?", 4.0))
 	rules.inspected.connect(func(caught: bool, fine: int) -> void:
-		hud.band.show_for(("조작이 걸렸다 · 벌금 %d" % fine) if caught else "검사관이 고개를 끄덕이고 나갔다", 3.0))
+		_say(("조작이 걸렸다 · 벌금 %d" % fine) if caught else "검사관이 고개를 끄덕이고 나갔다", 3.0))
 	rules.day_ended.connect(func() -> void: hud.open_day_end())
 	_start_day()
 
@@ -105,10 +110,32 @@ func _on_rolled(c: Customer, grade: int, _id: StringName) -> void:
 		_machine_glow.flash(rules.data.grade_colors[grade], 0.25 + 0.12 * grade, 0.35 + 0.1 * grade)
 
 
-func _on_jackpot(_c: Customer, grade: int, id: StringName) -> void:
-	_shake = minf(1.2, 0.5 + 0.15 * grade)
-	TplHitStop.hit(get_tree(), 0.25, 0.25 + 0.1 * grade)
-	hud.band.show_for("%s · %s" % [rules.data.grade_names[grade], (rules.prizes[id] as PrizeData).display_name], 3.0)
+var _last_win: Array = []   # [등급, 경품 id] 연출이 끝나면 글로 알린다
+var _queued: Array[String] = []   # 연출 중에 생긴 알림(끝나면 차례로)
+
+
+func _on_jackpot(c: Customer, grade: int, id: StringName) -> void:
+	var p: PrizeData = rules.prizes[id]
+	_shake = minf(1.2, 0.4 + 0.15 * grade)
+	TplHitStop.hit(get_tree(), 0.2, 0.12 + 0.04 * grade)
+	if _fx.busy():   # 연출이 겹치면 끝난 뒤 글로만(연출 중에는 글자를 띄우지 않는다)
+		_queued.append(("가게의 보물을 잃었다 · " if p.treasure else rules.data.grade_names[grade] + " · ") + p.display_name)
+		return
+	_last_win = [grade, id]   # 이 연출의 경품(연출 중 다른 대박이 덮어쓰지 않게 여기서만)
+	hud.band.hide_band()
+	hud.band.modulate.a = 0.0
+	_fx.play(grade, rules.data.grade_colors[grade], _views.get(c.id), p.treasure)
+
+
+func _on_fx_done(grade: int, treasure: bool) -> void:
+	if _last_win.is_empty():
+		return
+	var p: PrizeData = rules.prizes[_last_win[1]]
+	var lines: Array[String] = ["가게의 보물을 잃었다 · " + p.display_name if treasure else "%s · %s" % [rules.data.grade_names[grade], p.display_name]]
+	lines.append_array(_queued)
+	_queued.clear()
+	for i in lines.size():
+		get_tree().create_timer(i * 2.6).timeout.connect(func() -> void: hud.band.show_for(lines[i], 2.5))
 
 
 func _on_left(c: Customer, mood: int) -> void:
@@ -119,3 +146,11 @@ func _on_left(c: Customer, mood: int) -> void:
 	if c.best > 0:
 		best = rules.data.grade_colors[c.best]
 	v.leave(mood, best)
+
+
+## 알림 띠: 대박 연출 중이면 끝난 뒤로 미룬다.
+func _say(text: String, secs: float) -> void:
+	if _fx.busy():
+		_queued.append(text)
+	else:
+		hud.band.show_for(text, secs)
