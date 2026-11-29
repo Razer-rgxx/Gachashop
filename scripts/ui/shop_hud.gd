@@ -163,7 +163,9 @@ func window_open() -> bool:
 	return _win != null
 
 
-func _open(content: Control, head: String) -> VBoxContainer:
+## 창을 연다. content의 마지막 footer_count개(닫기·가게 열기 같은 단추)는 아래에 고정하고, 나머지는 화면보다 길면 스크롤된다
+## (2026-11-29 사용자: "보유한 템이 많아지면 나가기 UI가 사라짐").
+func _open(content: Control, head: String, footer_count: int = 1) -> VBoxContainer:
 	_close()
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -176,10 +178,31 @@ func _open(content: Control, head: String) -> VBoxContainer:
 	v.add_theme_constant_override("separation", 8)
 	pc.add_child(v)
 	v.add_child(label(head, 24, GOLD))
-	v.add_child(content)
+	var footer := VBoxContainer.new()
+	footer.add_theme_constant_override("separation", 4)
+	var kids: Array = content.get_children()
+	for i in range(maxi(0, kids.size() - footer_count), kids.size()):
+		content.remove_child(kids[i])
+		footer.add_child(kids[i])
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	v.add_child(scroll)
+	v.add_child(footer)
 	_win = center
+	_fit_scroll.call_deferred(scroll, content, footer)
 	_dim.open()
 	return v
+
+
+## 스크롤 칸 높이: 내용 높이, 하지만 화면에서 위 막대·제목·아래 단추를 뺀 만큼까지.
+func _fit_scroll(scroll: ScrollContainer, content: Control, footer: Control) -> void:
+	if not is_instance_valid(scroll):
+		return
+	var h: float = get_viewport().get_visible_rect().size.y
+	var room: float = h - 120.0 - footer.get_combined_minimum_size().y - 60.0
+	scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y, maxf(120.0, room))
 
 
 func _close() -> void:
@@ -245,7 +268,7 @@ func open_odds() -> void:
 func open_stock() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	box.add_child(label("누르면 옮긴다. 보물을 넣으면 손님이 몰린다.", 12, MUTED))
+	box.add_child(label("누르면 하나씩 옮긴다. 보물을 넣으면 손님이 몰린다.", 12, MUTED))
 	if rules.showcase_slots() > 0:
 		var sc := HBoxContainer.new()
 		sc.add_theme_constant_override("separation", 4)
@@ -268,11 +291,20 @@ func open_stock() -> void:
 		col.add_theme_constant_override("separation", 3)
 		col.add_child(label("기계 안" if side == 0 else "창고", 12, GOLD))
 		var list: Array[StringName] = rules.stock if side == 0 else rules.owned
-		var sorted: Array = list.duplicate()
-		sorted.sort_custom(func(a: StringName, b: StringName) -> bool: return (rules.prizes[a] as PrizeData).grade > (rules.prizes[b] as PrizeData).grade)
+		var counts: Dictionary = {}
+		for id in list:
+			counts[id] = int(counts.get(id, 0)) + 1
+		var sorted: Array = counts.keys()
+		sorted.sort_custom(func(a: StringName, b: StringName) -> bool:
+			var ga: int = (rules.prizes[a] as PrizeData).grade
+			var gb: int = (rules.prizes[b] as PrizeData).grade
+			return ga > gb or (ga == gb and String(a) < String(b)))
+		if sorted.is_empty():
+			col.add_child(label("비었다", 12, MUTED))
 		for id in sorted:
 			var p: PrizeData = rules.prizes[id]
-			var b := button(("★ " if p.treasure else "") + p.display_name)
+			var n: int = counts[id]
+			var b := button(("★ " if p.treasure else "") + p.display_name + (" ×%d" % n if n > 1 else ""))
 			b.custom_minimum_size.y = 30
 			b.add_theme_color_override("font_color", rules.data.grade_colors[p.grade])
 			var pid: StringName = id
@@ -406,7 +438,7 @@ func open_store() -> void:
 		_close()
 		restart_pressed.emit())
 	box.add_child(again)
-	_open(box, "밤 장터")
+	_open(box, "밤 장터", 2)
 
 
 ## 경매: 오늘 밤 물건 하나. 입찰자들과 값을 올린다. 망설이는 입찰자가 단서.
