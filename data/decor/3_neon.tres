@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DecorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/decor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"neon"
+display_name = "네온 간판"
+desc = "창문에 '뽑기' 네온(글자 없는 모양). 손님 +6%"
+cost = 140
+kind = &"arrive"
+value = 0.06
+slot = &"neon"
+color = Color(1.000, 0.353, 0.604, 1)
+order = 3

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DecorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/decor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fishtank"
+display_name = "어항"
+desc = "물고기가 헤엄친다. 손님 +4%"
+cost = 70
+kind = &"arrive"
+value = 0.04
+slot = &"fishtank"
+color = Color(0.290, 0.565, 0.816, 1)
+order = 2

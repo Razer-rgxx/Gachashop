@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DecorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/decor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"skin_gold"
+display_name = "금빛 기계"
+desc = "기계 색을 바꾼다. 대박이 더 빛나 보인다"
+cost = 160
+kind = &"none"
+value = 0.0
+slot = &"skin"
+color = Color(0.847, 0.659, 0.220, 1)
+order = 8

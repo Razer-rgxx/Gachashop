@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DecorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/decor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"plant"
+display_name = "화분"
+desc = "창가에 초록. 손님 +3%"
+cost = 30
+kind = &"arrive"
+value = 0.03
+slot = &"plant"
+color = Color(0.353, 0.627, 0.314, 1)
+order = 0

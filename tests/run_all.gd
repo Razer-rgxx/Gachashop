@@ -39,6 +39,8 @@ func _init() -> void:
 	_collection()
 	_store_rotation()
 	_requests()
+	_hands()
+	_decor()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -419,9 +421,9 @@ func _events() -> void:
 	var stolen: Array = []
 	t.thief_struck.connect(func(id: StringName) -> void: stolen.append(id))
 	var n0: int = t.stock.size()
-	for i in 40:
+	for i in 30 * 9:
 		t.step()
-	check(stolen.size() == 1 and t.stock.size() <= n0 - 1, "좀도둑이 기계에서 하나 훔친다")
+	check(stolen.size() == 1 and t.stock.size() <= n0 - 1, "좀도둑이 기계에 닿으면 하나 훔친다")
 	var v := d.new_rules(9)
 	v.day = 2
 	v.start_day()
@@ -502,3 +504,78 @@ func _requests() -> void:
 	var b := d.new_rules(11)
 	b.from_dict(dd)
 	check(int(b.story.get(nm, 0)) == 3, "이야기 진행은 저장된다")
+
+
+func _hands() -> void:
+	# 캡슐 껍데기·동전
+	var r := d.new_rules(13)
+	_day_partial(r, 60.0)
+	check(not r.trash.is_empty(), "경품이 나오면 껍데기가 떨어진다(%d)" % r.trash.size())
+	var dirty: float = r.arrive_rate()
+	var tid: int = r.trash[0]
+	check(r.clean(tid) and not r.trash.has(tid) and r.arrive_rate() > dirty, "치우면 손님이 다시 는다")
+	check(not r.clean(tid), "치운 것은 또 못 치운다")
+	var r2 := d.new_rules(14)
+	_day_partial(r2, 60.0)
+	if not r2.coins.is_empty():
+		var cid: int = r2.coins.keys()[0]
+		var amt: int = r2.coins[cid]
+		var m0: int = r2.money
+		check(r2.pick_coin(cid) == amt and r2.money == m0 + amt and r2.pick_coin(cid) == 0, "동전을 주우면 돈")
+	else:
+		check(false, "기분 좋은 손님이 동전을 흘린다")
+	# 사탕
+	var s := d.new_rules(15)
+	s.start_day()
+	var c := s._new_customer(Customer.Kind.GUEST)
+	c.state = Customer.State.WAITING
+	var h0: float = c.hope
+	check(s.soothe(c.id) and absf(c.hope - h0 - d.shop.candy_hope) < 0.01 and not s.soothe(c.id), "사탕은 손님마다 한 번, 기대 회복")
+	# 좀도둑 잡기
+	var t := d.new_rules(16)
+	t.day = 2
+	t.start_day()
+	t._thief_at = 0.1
+	var th: Array = []
+	t.thief_entered.connect(func(x: Customer) -> void: th.append(x))
+	var stolen: Array = []
+	t.thief_struck.connect(func(id: StringName) -> void: stolen.append(id))
+	for i in 30:
+		t.step()
+	var m1: int = t.money
+	check(th.size() == 1 and t.catch_thief(th[0].id) and t.money >= m1 + d.shop.thief_reward, "기계에 닿기 전에 누르면 잡는다")
+	for i in 30 * 8:
+		t.step()
+	check(stolen.is_empty(), "잡은 좀도둑은 훔치지 못한다")
+	# 채우기
+	var f := d.new_rules(17)
+	f.stock.clear()
+	var n: int = f.refill()
+	check(n > 0 and f.stock.size() == mini(d.shop.refill_to, n) and not f.stock.any(func(x: StringName) -> bool: return (f.prizes[x] as PrizeData).treasure), "기계를 누르면 창고에서 채운다(보물 빼고)")
+
+
+func _day_partial(r: ShopRules, secs: float) -> void:
+	r.start_day()
+	for i in int(secs * 30.0):
+		r.step()
+		r.refill() if r.stock.size() < 3 else null
+
+
+func _decor() -> void:
+	var r := d.new_rules(18)
+	r.money = 1000
+	check(d.decor.size() == 10, "꾸미기 열 가지")
+	var base: float = r.arrive_rate()
+	check(r.buy_decor(&"neon") and not r.buy_decor(&"neon") and r.arrive_rate() > base, "네온 간판: 손님이 는다, 한 번만 산다")
+	check(r.buy_decor(&"skin_gold") and r.skin == &"skin_gold", "기계 색은 사면 바로 쓴다")
+	r.buy_decor(&"skin_blue")
+	check(r.skin == &"skin_blue", "새 색을 사면 바뀐다")
+	r.equip_decor(&"skin_gold")
+	check(r.skin == &"skin_gold", "산 색으로 다시 바꾼다")
+	r.buy_decor(&"cat")
+	var c := r._new_customer(Customer.Kind.GUEST)
+	check(c.hope >= d.shop.hope_start + 0.99, "고양이: 손님 기대 +1")
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(r.to_dict()))
+	var b := d.new_rules(19)
+	b.from_dict(dd)
+	check(b.decor.size() == r.decor.size() and b.skin == &"skin_gold", "꾸미기는 저장된다")

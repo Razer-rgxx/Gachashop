@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DecorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/decor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wall_blue"
+display_name = "남색 벽지"
+desc = "벽 색을 바꾼다"
+cost = 40
+kind = &"none"
+value = 0.0
+slot = &"wall"
+color = Color(0.173, 0.204, 0.314, 1)
+order = 6

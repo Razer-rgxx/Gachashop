@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DecorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/decor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cat"
+display_name = "가게 고양이"
+desc = "카운터 위에서 졸다가 돌아다닌다. 손님이 더 오래 기대한다"
+cost = 90
+kind = &"hope"
+value = 1.0
+slot = &"cat"
+color = Color(0.847, 0.565, 0.282, 1)
+order = 1

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DecorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/decor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"skin_mint"
+display_name = "민트 기계"
+desc = "기계 색을 바꾼다"
+cost = 50
+kind = &"none"
+value = 0.0
+slot = &"skin"
+color = Color(0.251, 0.722, 0.627, 1)
+order = 9

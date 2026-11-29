@@ -46,6 +46,18 @@ extends Resource
 @export var auction_treasure_chance: float = 0.15
 @export var auction_treasure_value: int = 140
 
+@export_group("손으로 하는 일")
+@export var trash_chance: float = 0.35         ## 경품을 뽑으면 캡슐 껍데기를 떨굴 확률
+@export var trash_penalty: float = 0.05        ## 바닥 껍데기 하나마다 손님 −5%(최대 −50%)
+@export var coin_chance: float = 0.3           ## 기분 좋게 떠나는 손님이 동전을 흘릴 확률
+@export var coin_min: int = 1
+@export var coin_max: int = 4
+@export var candy_cost: int = 1                ## 사탕(손님을 눌러 달랜다)
+@export var candy_hope: float = 4.0
+@export var thief_walk: float = 6.0            ## 좀도둑이 문에서 기계까지(이 동안 누르면 잡는다)
+@export var thief_reward: int = 12
+@export var refill_to: int = 12                ## 기계를 누르면 창고에서 이만큼까지 채운다
+
 @export_group("평판")
 @export var rep_happy: float = 2.0             ## 기분 좋게 떠남
 @export var rep_angry: float = 3.0             ## 화나서 떠남(속았다고 느낀 몫을 곱한다)
