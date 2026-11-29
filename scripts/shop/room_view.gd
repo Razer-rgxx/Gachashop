@@ -21,9 +21,9 @@ func _draw() -> void:
 		draw_rect(Rect2(x, L.WALL_TOP, 1, L.FLOOR_TOP - L.WALL_TOP), WALL_DARK)
 	draw_rect(Rect2(0, L.FLOOR_TOP - 6, w, 6), WOOD_DARK)   # 걸레받이
 	# 선반(오른쪽 위)과 그 위 작은 상자들
-	draw_rect(Rect2(250, 112, 90, 4), WOOD)
+	draw_rect(Rect2(250, 104, 90, 4), WOOD)
 	for i in 4:
-		draw_rect(Rect2(256 + i * 21, 98, 14, 14), [Color8(150, 60, 50), Color8(70, 110, 140), Color8(170, 140, 70), Color8(90, 120, 80)][i])
+		draw_rect(Rect2(256 + i * 21, 90, 14, 14), [Color8(150, 60, 50), Color8(70, 110, 140), Color8(170, 140, 70), Color8(90, 120, 80)][i])
 	# 표지판(확률은 확률 창에서 본다: 판에는 줄만)
 	var sg: Rect2 = L.SIGN
 	draw_rect(sg.grow(2), WOOD_DARK)

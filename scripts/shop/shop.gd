@@ -23,6 +23,9 @@ func _ready() -> void:
 	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(cam)
 	add_child(RoomView.new())
+	var street := StreetWindow.new()
+	street.rules = rules
+	add_child(street)
 	Glow.make(self, ShopLayout.LAMP + Vector2(0, 120), 230.0, Color(1.0, 0.75, 0.45, 0.22))
 	_machine_glow = Glow.make(self, ShopLayout.MACHINE + Vector2(0, -60), 90.0, Color(1.0, 0.7, 0.45, 0.18))
 	_people = Node2D.new()
@@ -39,6 +42,7 @@ func _ready() -> void:
 	rules.customer_arrived.connect(_on_arrived)
 	rules.rolled.connect(_on_rolled)
 	rules.jackpot.connect(_on_jackpot)
+	rules.customer_left.connect(_on_left)
 	rules.treasure_lost.connect(func(id: StringName) -> void: hud.band.show_for("가게의 보물을 잃었다 · " + (rules.prizes[id] as PrizeData).display_name, 3.5))
 	rules.inspector_arrived.connect(func(_c: Customer) -> void: hud.band.show_for("검사관이 들어왔다! 확률을 되돌릴까?", 4.0))
 	rules.inspected.connect(func(caught: bool, fine: int) -> void:
@@ -88,12 +92,15 @@ func _place_queue() -> void:
 func _on_arrived(c: Customer) -> void:
 	var v := Customer2D.new()
 	_people.add_child(v)
-	v.setup(c)
+	v.setup(c, rules.data.hope_start)
 	_views[c.id] = v
 
 
-func _on_rolled(_c: Customer, grade: int, _id: StringName) -> void:
+func _on_rolled(c: Customer, grade: int, _id: StringName) -> void:
 	machine.spin()
+	var v: Customer2D = _views.get(c.id)
+	if v:
+		v.react(grade)
 	if grade >= 1:
 		_machine_glow.flash(rules.data.grade_colors[grade], 0.25 + 0.12 * grade, 0.35 + 0.1 * grade)
 
@@ -102,3 +109,13 @@ func _on_jackpot(_c: Customer, grade: int, id: StringName) -> void:
 	_shake = minf(1.2, 0.5 + 0.15 * grade)
 	TplHitStop.hit(get_tree(), 0.25, 0.25 + 0.1 * grade)
 	hud.band.show_for("%s · %s" % [rules.data.grade_names[grade], (rules.prizes[id] as PrizeData).display_name], 3.0)
+
+
+func _on_left(c: Customer, mood: int) -> void:
+	var v: Customer2D = _views.get(c.id)
+	if v == null:
+		return
+	var best := Color(0, 0, 0, 0)
+	if c.best > 0:
+		best = rules.data.grade_colors[c.best]
+	v.leave(mood, best)
