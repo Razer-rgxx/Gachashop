@@ -84,3 +84,59 @@ func _draw() -> void:
 	# 천장 전구
 	draw_rect(Rect2(L.LAMP.x - 1, L.WALL_TOP, 2, L.LAMP.y - L.WALL_TOP), Color8(30, 26, 24))
 	draw_rect(Rect2(L.LAMP.x - 4, L.LAMP.y - 2, 8, 8), Color8(255, 220, 150))
+	_draw_stage()
+
+
+## 가게 넓히기 단계마다 모습이 더해진다(2026-11-29): 1 전등·포스터, 2 네온 띠·타일 길, 3 금빛 테·캡슐 문장, 4 샹들리에·붉은 융단.
+func _draw_stage() -> void:
+	if rules == null or rules.stage <= 0:
+		return
+	var L := ShopLayout
+	var st: int = rules.stage
+	var w: float = L.SCREEN.x
+	if st >= 2:   # 문에서 기계까지 바닥 길(2: 흑백 타일, 4: 붉은 융단)
+		var top: float = L.MACHINE.y + 8.0
+		if st >= 4:
+			draw_rect(Rect2(150, top, 60, L.FLOOR_BOTTOM - top), Color8(150, 36, 44))
+			draw_rect(Rect2(150, top, 3, L.FLOOR_BOTTOM - top), Color8(222, 176, 82))
+			draw_rect(Rect2(207, top, 3, L.FLOOR_BOTTOM - top), Color8(222, 176, 82))
+		else:
+			var y: float = top
+			var i: int = 0
+			while y < L.FLOOR_BOTTOM:
+				for k in 4:
+					draw_rect(Rect2(150 + k * 15, y, 15, 15), Color8(210, 204, 190) if (i + k) % 2 == 0 else Color8(52, 46, 50))
+				y += 15
+				i += 1
+	if st >= 1:   # 전등 둘 더, 벽 포스터(캡슐 그림)
+		for x in [90.0, 270.0]:
+			draw_rect(Rect2(x - 1, L.WALL_TOP, 2, 12), Color8(30, 26, 24))
+			draw_rect(Rect2(x - 4, L.WALL_TOP + 12, 8, 6), Color8(255, 220, 150))
+			draw_circle(Vector2(x, L.WALL_TOP + 24), 22.0, Color(1.0, 0.8, 0.5, 0.05))
+		var pr := Rect2(108, 96, 30, 40)
+		draw_rect(pr.grow(2), Color8(22, 18, 28))
+		draw_rect(pr, Color8(60, 90, 150))
+		draw_circle(pr.get_center() + Vector2(0, -2), 9.0, Color8(240, 90, 80))
+		draw_rect(Rect2(pr.get_center() + Vector2(-9, -2), Vector2(18, 9)), Color8(246, 240, 228))
+		draw_rect(Rect2(pr.position + Vector2(4, 32), Vector2(22, 3)), Color8(250, 210, 90))
+	if st >= 2:   # 벽 위 네온 띠(분홍·하늘이 번갈아 숨 쉰다)
+		var a: float = 0.6 + 0.3 * sin(_t * 2.0)
+		for x in range(0, int(w), 12):
+			draw_rect(Rect2(x, L.WALL_TOP + 2, 8, 2), Color(1.0, 0.4, 0.7, a) if (x / 12) % 2 == 0 else Color(0.4, 0.9, 1.0, a))
+	if st >= 3:   # 금빛 걸레받이·카운터 테, 벽의 캡슐 문장
+		draw_rect(Rect2(0, L.FLOOR_TOP - 6, w, 1), Color8(222, 176, 82))
+		var c: Rect2 = L.COUNTER
+		draw_rect(Rect2(c.position.x, c.position.y + 9, c.size.x, 2), Color8(222, 176, 82))
+		var e := Vector2(65, 74)
+		draw_circle(e, 13.0, Color8(222, 176, 82))
+		draw_circle(e, 11.0, Color8(240, 90, 80))
+		draw_rect(Rect2(e + Vector2(-11, 0), Vector2(22, 11)), Color8(246, 240, 228))
+		draw_circle(e + Vector2(0, 0), 3.0, Color8(222, 176, 82))
+	if st >= 4:   # 샹들리에
+		var cl: Vector2 = L.LAMP + Vector2(0, 4)
+		draw_rect(Rect2(cl + Vector2(-16, 0), Vector2(32, 2)), Color8(222, 176, 82))
+		for i in 5:
+			var p: Vector2 = cl + Vector2(-16 + i * 8, 2)
+			draw_rect(Rect2(p, Vector2(1, 6 + (i % 2) * 3)), Color8(222, 176, 82))
+			var tw: float = 0.6 + 0.4 * sin(_t * 3.0 + i)
+			draw_rect(Rect2(p + Vector2(-1, 7 + (i % 2) * 3), Vector2(3, 3)), Color(1.0, 0.95, 0.8, tw))

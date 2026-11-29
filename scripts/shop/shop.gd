@@ -22,6 +22,8 @@ const BGM_DUCK_DB: float = -26.0 ## 대박 연출 동안
 const SETTINGS: String = "user://settings.cfg"
 var _shake: float = 0.0
 var _shake_rng := RandomNumberGenerator.new()   # 꾸밈용
+var _coin_fly: CoinFly
+var _swap_hint_day: int = -1
 
 
 func _ready() -> void:
@@ -66,6 +68,13 @@ func _ready() -> void:
 	hud = ShopHud.new()
 	add_child(hud)
 	hud.setup(rules)
+	_coin_fly = CoinFly.new()
+	add_child(_coin_fly)
+	var _land_n: Array = [0]
+	_coin_fly.landed = func() -> void:
+		_land_n[0] += 1
+		if _land_n[0] % 2 == 0:
+			sfx.play(&"coin", -20.0)
 	hud.next_day_pressed.connect(func() -> void:
 		SaveGame.save(rules)
 		_start_day())
@@ -133,14 +142,21 @@ func _ready() -> void:
 	rules.rolled.connect(_on_rolled)
 	rules.jackpot.connect(_on_jackpot)
 	rules.customer_left.connect(_on_left)
-	rules.inspector_arrived.connect(func(_c: Customer) -> void:
-		hud.show_inspector(rules.data.inspector_walk)
-		_say("검사관이 들어왔다!", 2.5))
-	rules.inspected.connect(func(caught: bool, fine: int) -> void:
-		hud.hide_inspector()
-		_say(("조작이 걸렸다 · 벌금 %d" % fine) if caught else "검사관이 고개를 끄덕이고 나갔다", 3.0))
+	rules.inspected.connect(func(caught: bool, fine: int) -> void:   # 변장한 검사관(알림 없이 손님처럼 온다)
+		_shake = maxf(_shake, 0.6 if caught else 0.0)
+		_say(("그 손님은 검사관이었다! 조작이 걸렸다 · 벌금 %d원" % fine) if caught else "수첩을 든 손님이 고개를 끄덕이고 나갔다 · 검사관이었다", 3.5))
+	rules.nudged.connect(_on_nudged)
+	rules.jackpot_pending.connect(_on_pending)
+	rules.swapped.connect(_on_swapped)
+	rules.goal_reached.connect(func(target: int, bonus: int) -> void:
+		_coin_fly.fly(ShopLayout.MACHINE + Vector2(0, -80), hud.money_pos(), 8)
+		sfx.play(&"cheer", -12.0)
+		_say("오늘 목표 %d원 달성! 보너스 +%d원" % [target, bonus], 3.0))
+	rules.expanded.connect(func(st: int) -> void:
+		room.queue_redraw()
+		sfx.play(&"cheer", -8.0)
+		_say("가게를 넓혔다: %s · 손님과 자리가 는다" % rules.stage_name(st), 3.5))
 	rules.day_ended.connect(func() -> void:
-		hud.hide_inspector()
 		SaveGame.save(rules)
 		hud.open_day_end())
 	_start_day()
@@ -157,6 +173,8 @@ func _start_day() -> void:
 	hud.day_money0 = rules.money
 	hud.day_rep0 = rules.reputation
 	hud.title.show_title("%d일째" % rules.day)
+	if rules.inspector_at >= 0.0:
+		get_tree().create_timer(2.4).timeout.connect(func() -> void: _say("소문: 오늘 검사관이 손님으로 변장해 온다 · 수첩을 꺼내는 손님을 조심", 4.0))
 	if rules.day == 1:   # 첫날 길잡이(띠에 하나씩)
 		var tips: Array[String] = ["손님이 기계를 돌리면 돈이 들어온다", "확률: 표지판 몰래 실제 확률을 바꾼다", "가격: 싸면 손님이 많이 온다", "경품: 보물을 넣으면 손님이 몰리지만 잃을 수 있다", "평판 막대가 오른쪽일수록 손님이 많이 온다", "기계를 누르면 창고에서 경품을 채운다", "바닥의 캡슐 껍데기·동전을 눌러 치우고 줍자", "실망한 손님을 누르면 사탕(1원)", "카운터의 시계를 누르면 언제든 장터"]
 		for i in tips.size():
@@ -199,6 +217,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_gauges()
 	_shake = maxf(0.0, _shake - delta * 3.0)
 	var a: float = _shake * _shake * 6.0
 	cam.offset = Vector2(roundf(_shake_rng.randf_range(-a, a)), roundf(_shake_rng.randf_range(-a, a)))
@@ -215,14 +234,11 @@ func _place_queue() -> void:
 		if c.kind == Customer.Kind.THIEF:
 			v.spot = ShopLayout.front_of(0, n) + Vector2(18, 0)
 			v.face_x = ShopLayout.machine_pos(0, n).x
-		elif c.kind == Customer.Kind.INSPECTOR:
-			v.spot = ShopLayout.front_of(0, n) + Vector2(-24, 6)
-			v.face_x = ShopLayout.machine_pos(0, n).x
 		elif c.state == Customer.State.ROLLING and c.machine >= 0:
 			v.spot = ShopLayout.front_of(c.machine, n)
 			v.face_x = ShopLayout.machine_pos(c.machine, n).x
 		elif c.state == Customer.State.WALK_IN or c.state == Customer.State.WAITING:
-			v.spot = ShopLayout.WAIT[mini(i, ShopLayout.WAIT.size() - 1)]
+			v.spot = ShopLayout.wait_spot(i)
 			i += 1
 	for id in _views.keys():
 		var v: Customer2D = _views[id]
@@ -239,8 +255,6 @@ func _on_arrived(c: Customer) -> void:
 		_say("유명인이 들어왔다! 대박이 나면 평판이 크게 오른다", 3.0)
 	if c.kind == Customer.Kind.THIEF:   # 규칙의 걸어오는 시간에 맞춰 살금살금
 		v.speed = ShopLayout.DOOR.distance_to(ShopLayout.front_of(0, rules.machine_count()) + Vector2(18, 0)) / rules.data.thief_walk
-	if c.kind == Customer.Kind.INSPECTOR:   # 규칙의 걸어오는 시간에 맞춰 천천히
-		v.speed = ShopLayout.DOOR.distance_to(ShopLayout.front_of(0, rules.machine_count())) / rules.data.inspector_walk
 	_views[c.id] = v
 	sfx.play(&"door", -16.0)
 
@@ -266,6 +280,8 @@ func _on_rolled(c: Customer, grade: int, _id: StringName) -> void:
 		m.spin()
 	sfx.play(&"coin", -14.0)
 	sfx.play(&"crank", -12.0)
+	if m:
+		_coin_fly.fly(m.position + Vector2(18, -40), hud.money_pos(), mini(3, maxi(1, rules.price / 2)))
 	if grade >= 1:
 		get_tree().create_timer(0.35).timeout.connect(func() -> void: sfx.play(&"pop", -10.0))
 	var v: Customer2D = _views.get(c.id)
@@ -283,6 +299,9 @@ var _queued: Array[String] = []   # 연출 중에 생긴 알림(끝나면 차례
 
 func _on_jackpot(c: Customer, grade: int, id: StringName) -> void:
 	var p: PrizeData = rules.prizes[id]
+	var pv: Customer2D = _views.get(c.id)
+	if pv:
+		pv.hide_pending()
 	_shake = minf(1.2, 0.4 + 0.15 * grade)
 	TplHitStop.hit(get_tree(), 0.2, 0.12 + 0.04 * grade)
 	if _fx.busy():   # 연출이 겹치면 끝난 뒤 글로만(연출 중에는 글자를 띄우지 않는다)
@@ -321,6 +340,69 @@ func _on_left(c: Customer, mood: int) -> void:
 		sfx.play(&"stomp", -10.0)
 
 
+## 기계 m을 지금 돌리는 손님(대박 캡슐을 기다리는 중이면 없음).
+func _roller(m: int) -> Customer:
+	for c in rules.customers:
+		if c.state == Customer.State.ROLLING and c.machine == m and c.pending == &"" and c.kind != Customer.Kind.THIEF:
+			return c
+	return null
+
+
+## 손잡이 게이지: 돌리는 손님이 있는 기계마다 바늘(한 번 돌리는 시간 중 지금 자리).
+func _update_gauges() -> void:
+	for i in machines.size():
+		var c: Customer = _roller(i)
+		machines[i].gauge = c.t / rules.data.roll_time if c and not c.nudged else -1.0
+
+
+func _on_nudged(c: Customer, res: int, tip: int) -> void:
+	var m: Machine2D = _machine_of(c)
+	var at: Vector2 = (m.position if m else ShopLayout.MACHINE) + Vector2(0, -2)
+	if m:
+		m.judge(res)
+	match res:
+		2:
+			floor_items.pop("완벽! +%d원" % tip, at + Vector2(0, -8), Color8(250, 210, 90))
+			sfx.play(&"pop", -6.0)
+			_shake = maxf(_shake, 0.25)
+		1:
+			floor_items.pop("좋아 +%d원" % tip, at + Vector2(0, -8), Color8(140, 220, 140))
+			sfx.play(&"pop", -10.0)
+		_:
+			floor_items.pop("삐끗", at + Vector2(0, -8), Color8(200, 160, 160))
+	if tip > 0 and m:
+		_coin_fly.fly(m.position + Vector2(0, -20), hud.money_pos(), tip)
+
+
+## 대박 캡슐: swap_window 동안 손님 머리 위에 떠 있고, 누르면 바꿔치기.
+func _on_pending(c: Customer, grade: int, id: StringName) -> void:
+	var v: Customer2D = _views.get(c.id)
+	var p: PrizeData = rules.prizes[id]
+	if v:
+		v.show_pending(p, rules.data.grade_colors[grade], rules.data.swap_window)
+	sfx.play(&"rumble", -14.0)
+	if p.treasure:
+		_say("가게의 보물이 나왔다! 캡슐을 눌러 바꿔치기", 1.6)
+	elif _swap_hint_day != rules.day:
+		_swap_hint_day = rules.day
+		_say("대박 캡슐! 1초 안에 누르면 싼 것으로 바꿔치기(들킬 수 있다)", 2.0)
+
+
+func _on_swapped(c: Customer, _old: StringName, new: StringName, noticed: bool, caught: bool, _fine: int) -> void:
+	var v: Customer2D = _views.get(c.id)
+	if v:
+		v.hide_pending()
+		v.react(0)
+		floor_items.pop("슬쩍", v.position + Vector2(0, -60), Color8(200, 180, 255))
+	sfx.play(&"crank", -8.0)
+	if caught:
+		return   # inspected 알림이 따로 뜬다
+	if noticed:
+		_say("손님이 바꿔치기를 눈치챘다… 평판이 떨어진다", 3.0)
+	elif new == &"":
+		_say("빈 캡슐로 바꿨다 · 창고에 싼 인형을 채워 두자", 2.5)
+
+
 ## 알림 띠: 대박 연출 중이면 끝난 뒤로 미룬다.
 func _say(text: String, secs: float) -> void:
 	if _fx.busy():
@@ -342,8 +424,14 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## 누른 자리의 것을 한다. 순서: 좀도둑 → 동전 → 껍데기 → 손님(사탕) → 기계(채우기) → 카운터 시계(장터).
+## 누른 자리의 것을 한다. 순서: 대박 캡슐(바꿔치기) → 좀도둑 → 동전 → 껍데기 → 손님(사탕) → 기계(손잡이 타이밍, 아무도 안 돌리면 채우기) → 카운터 시계(장터).
 func _tap(at: Vector2) -> bool:
+	for c in rules.customers:
+		if c.pending == &"":
+			continue
+		var pv: Customer2D = _views.get(c.id)
+		if pv and at.distance_to(pv.position + Customer2D.CAPSULE_AT) <= 22.0 and rules.swap(c.id):
+			return true
 	for c in rules.customers:
 		var v: Customer2D = _views.get(c.id)
 		if v == null:
@@ -376,7 +464,12 @@ func _tap(at: Vector2) -> bool:
 				floor_items.pop("이미 줬다", v.position + Vector2(0, -20), Color8(200, 200, 200))
 				return true
 	for m in machines:
-		if Rect2(m.position + Vector2(-34, -120), Vector2(68, 120)).has_point(at):
+		if Rect2(m.position + Vector2(-34, -120), Vector2(68, 136)).has_point(at):
+			var mi: int = machines.find(m)
+			if _roller(mi) != null:   # 돌리는 손님이 있으면 손잡이 타이밍
+				if rules.nudge(mi) == -1:
+					floor_items.pop("한 번만", m.position + Vector2(0, -126), Color8(200, 200, 200))
+				return true
 			var n: int = rules.refill()
 			floor_items.pop("+%d개" % n if n > 0 else "창고가 비었다", m.position + Vector2(0, -126), Color8(240, 200, 80) if n > 0 else Color8(235, 110, 95))
 			if n > 0:

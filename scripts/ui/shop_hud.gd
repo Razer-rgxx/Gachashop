@@ -129,6 +129,24 @@ func _top() -> void:
 	_clock.add_theme_stylebox_override("fill", fill)
 	_clock.add_theme_stylebox_override("background", back)
 	v.add_child(_clock)
+	# 하루 목표(2026-11-29): 오늘 수입이 목표를 넘으면 보너스
+	var row3 := HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 6)
+	v.add_child(row3)
+	_goal_lbl = label("", 12, MUTED)
+	row3.add_child(_goal_lbl)
+	_goal = ProgressBar.new()
+	_goal.show_percentage = false
+	_goal.custom_minimum_size = Vector2(0, 6)
+	_goal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_goal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var gf := StyleBoxFlat.new()
+	gf.bg_color = Color8(110, 200, 120)
+	_goal.add_theme_stylebox_override("fill", gf)
+	_goal.add_theme_stylebox_override("background", back)
+	row3.add_child(_goal)
+	_stage_lbl = label("", 12, GOLD)
+	row3.add_child(_stage_lbl)
 
 
 func _bottom() -> void:
@@ -155,14 +173,42 @@ func _bottom() -> void:
 	row.add_child(stock)
 
 
+var _goal: ProgressBar
+var _goal_lbl: Label
+var _stage_lbl: Label
+var _shown: float = -1.0     ## 세어 올라가는 돈(화면만)
+var _money_flash: float = 0.0
+
+
+## 돈 글자 가운데(동전이 날아갈 곳).
+func money_pos() -> Vector2:
+	return _money.get_global_rect().get_center() if _money else Vector2(300, 20)
+
+
 func _process(_delta: float) -> void:
 	if rules == null:
 		return
+	var dl: float = get_process_delta_time()
 	_day.text = "%d일째" % rules.day
-	_money.text = "돈 %d원" % rules.money
+	if _shown < 0.0 or window_open():
+		_shown = float(rules.money)
+	var diff: float = float(rules.money) - _shown
+	if absf(diff) > 0.01:
+		if diff > 0.0:
+			_money_flash = 0.35
+		_shown = move_toward(_shown, float(rules.money), maxf(4.0, absf(diff) * 5.0) * dl)
+	_money_flash = maxf(0.0, _money_flash - dl)
+	_money.text = "돈 %d원" % roundi(_shown)
+	_money.add_theme_color_override("font_color", GOLD.lightened(0.4) if _money_flash > 0.0 else TEXT)
+	var gt: int = rules.goal()
+	var inc: int = int(rules.stats.get("income", 0))
+	var hit: bool = bool(rules.stats.get("goal_hit", false))
+	_goal_lbl.text = ("목표 달성 %d원" % inc) if hit else ("목표 %d/%d원" % [inc, gt])
+	_goal_lbl.add_theme_color_override("font_color", Color8(120, 220, 130) if hit else MUTED)
+	_goal.value = clampf(float(inc) / maxf(1.0, float(gt)) * 100.0, 0.0, 100.0)
+	_stage_lbl.text = rules.stage_name()
 	rep.value = rules.reputation
 	_clock.value = rules.clock / rules.day_length() * 100.0
-	_tick_inspector(get_process_delta_time())
 	_price_btn.text = "가격 %d원" % rules.price
 
 
@@ -378,6 +424,7 @@ func open_day_end() -> void:
 	box.add_child(label("평판  %+d  (지금 %d)" % [roundi(dr), roundi(rules.reputation)], 12, Color8(120, 210, 120) if dr >= 0.0 else Color8(235, 110, 95)))
 	box.add_child(label("손님이 %d번 돌렸고, 대박이 %d번 터졌다" % [s.rolls, s.jackpots], 12))
 	box.add_child(label("기분 좋게 간 손님 %d · 화나서 간 손님 %d" % [s.happy, s.angry], 12))
+	box.add_child(label("손잡이 팁 %d원 · 바꿔치기 %d번 · 목표 %s" % [int(s.get("tips", 0)), int(s.get("swaps", 0)), "달성!" if s.get("goal_hit", false) else "못 채움"], 12, Color8(120, 210, 120) if s.get("goal_hit", false) else MUTED))
 	for id in s.lost:
 		box.add_child(label("잃은 보물: " + (rules.prizes[id] as PrizeData).display_name, 12, Color(0.95, 0.45, 0.35)))
 	if not rules.regulars.is_empty():
@@ -707,6 +754,30 @@ func open_upgrades() -> void:
 	box.add_theme_constant_override("separation", 4)
 	_tabs(box, 2)
 	box.add_child(label("가진 돈 %d원" % rules.money, 12, GOLD))
+	# 가게 넓히기(큰 목표): 단계마다 손님·지갑·자리 +, 가게 모습이 바뀐다
+	var ex := PanelContainer.new()
+	var exs := panel_style(0.5)
+	exs.border_color = GOLD
+	ex.add_theme_stylebox_override("panel", exs)
+	var exv := VBoxContainer.new()
+	ex.add_child(exv)
+	exv.add_child(label("가게 넓히기 · 지금: %s (%d단계)" % [rules.stage_name(), rules.stage + 1], 12, GOLD))
+	var ec: int = rules.expand_cost()
+	if ec < 0:
+		exv.add_child(label("더 넓힐 곳이 없다. 뽑기 제국의 주인!", 12, TEXT))
+	else:
+		var ed := label("다음: %s · 손님 +%d%% · 지갑 +%d%% · 손님 자리 +%d · 가게 모습이 바뀐다" % [rules.stage_name(rules.stage + 1), roundi(rules.data.expand_arrive * 100), roundi(rules.data.expand_budget * 100), rules.data.expand_queue], 12, MUTED)
+		ed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ed.custom_minimum_size.x = 290
+		exv.add_child(ed)
+		var eb := button("넓히기 %d원 (%d%%)" % [ec, mini(100, roundi(float(rules.money) / float(ec) * 100.0))])
+		eb.custom_minimum_size.y = 32
+		eb.disabled = rules.money < ec
+		eb.pressed.connect(func() -> void:
+			if rules.expand():
+				open_upgrades())
+		exv.add_child(eb)
+	box.add_child(ex)
 	var defs: Array = rules.upgrade_defs.values()
 	defs.sort_custom(func(x: UpgradeData, y: UpgradeData) -> bool: return x.order < y.order)
 	for u in defs:

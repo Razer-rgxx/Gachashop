@@ -17,6 +17,15 @@ var _rumble_len: float = 1.0
 var _heat: Color = Color(0, 0, 0, 0)   ## 통이 달아오르는 색(대박)
 var _drain_t: float = 0.0              ## 보물을 잃은 뒤 잿빛으로 식는 시간
 var _fx_rng := RandomNumberGenerator.new()   # 꾸밈용
+var gauge: float = -1.0       ## 손잡이 게이지 바늘(0~1, 없으면 -1). shop이 정한다
+var _judge: int = -1
+var _judge_t: float = 0.0
+
+
+## 손잡이 판정 결과를 잠깐 보인다(2 완벽, 1 좋음, 0 헛누름).
+func judge(res: int) -> void:
+	_judge = res
+	_judge_t = 0.45
 
 
 ## 대박: secs 동안 떨리고 통이 color로 달아오른다.
@@ -42,6 +51,7 @@ func _process(delta: float) -> void:
 		_angle += delta * 10.0 * _spin
 	_rumble_t = maxf(0.0, _rumble_t - delta)
 	_drain_t = maxf(0.0, _drain_t - delta)
+	_judge_t = maxf(0.0, _judge_t - delta)
 	if _rumble_t <= 0.0:
 		_heat.a = maxf(0.0, _heat.a - delta * 1.5)
 	if rules and str(rules.stock) != _sig:
@@ -102,6 +112,25 @@ func _draw() -> void:
 	draw_arc(c, 32.0, 0, TAU, 40, Color(0.85, 0.92, 1.0, 0.55), 2.0)
 	draw_arc(c + Vector2(-10, -10), 16.0, PI * 1.05, PI * 1.45, 8, Color(1, 1, 1, 0.7), 2.0)   # 유리 빛
 	draw_rect(Rect2(-8, -120, 16, 6), GOLD)   # 꼭지
+	_draw_gauge()
 	if _drain_t > 0.0:   # 잿빛
 		draw_circle(c, 32.0, Color(0.15, 0.15, 0.17, 0.55 * minf(1.0, _drain_t)))
 	draw_set_transform(Vector2.ZERO)
+
+
+## 받침 아래 손잡이 게이지: 초록 = 좋음, 금 = 완벽, 흰 바늘이 왼쪽에서 오른쪽으로.
+func _draw_gauge() -> void:
+	if rules == null or (gauge < 0.0 and _judge_t <= 0.0):
+		return
+	var d: ShopData = rules.data
+	var r := Rect2(-30, 4, 60, 7)
+	var frame: Color = Color8(22, 18, 28)
+	if _judge_t > 0.0:
+		frame = [Color8(220, 90, 90), Color8(140, 220, 140), Color8(250, 210, 90)][clampi(_judge, 0, 2)]
+	draw_rect(r.grow(1), frame)
+	draw_rect(r, Color8(50, 44, 56))
+	draw_rect(Rect2(r.position.x + r.size.x * d.nudge_lo, r.position.y, r.size.x * (d.nudge_hi - d.nudge_lo), r.size.y), Color8(80, 170, 100))
+	draw_rect(Rect2(r.position.x + r.size.x * (d.nudge_center - d.nudge_perfect), r.position.y, maxf(2.0, r.size.x * d.nudge_perfect * 2.0), r.size.y), Color8(250, 210, 90))
+	if gauge >= 0.0:
+		var x: float = roundf(r.position.x + r.size.x * clampf(gauge, 0.0, 1.0))
+		draw_rect(Rect2(x - 1, r.position.y - 2, 2, r.size.y + 4), Color.WHITE)

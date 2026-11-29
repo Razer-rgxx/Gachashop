@@ -36,3 +36,9 @@ static func front_of(i: int, n: int) -> Vector2:
 ## 빈 기계를 기다리는 줄(앞에서부터).
 const WAIT: Array[Vector2] = [Vector2(180, 346), Vector2(156, 366), Vector2(204, 378), Vector2(168, 398), Vector2(196, 416), Vector2(176, 436), Vector2(150, 452)]
 const SHOWCASE: Rect2 = Rect2(16, 190, 54, 34)
+
+
+## 기다리는 줄: 기계 앞에서 문 쪽으로 곧게 한 줄(2026-11-29 사용자). 바닥 끝을 넘으면 마지막 자리에 겹친다.
+static func wait_spot(i: int) -> Vector2:
+	var y: float = 338.0 + 19.0 * i
+	return Vector2(180, minf(y, FLOOR_BOTTOM - 8.0))

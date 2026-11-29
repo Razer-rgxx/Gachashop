@@ -67,7 +67,8 @@ extends Resource
 @export_group("검사관")
 @export var inspector_from_day: int = 2
 @export var inspector_chance: float = 0.7      ## 하루에 올 확률
-@export var inspector_walk: float = 12.0       ## 들어와서 기계까지(이 동안 되돌리면 넘어간다)
+@export var inspector_walk: float = 12.0       ## (옛 값, 지금은 손님처럼 걸어 들어온다)
+@export var inspector_rolls: int = 3           ## 변장한 검사관이 돌리는 횟수(돌릴 때마다 확률을 본다)
 @export var inspector_fine: float = 0.4        ## 걸리면 가진 돈의 몫
 @export var inspector_rep: float = 30.0
 @export var rig_tolerance: float = 0.95        ## 이보다 낮은 rig(귀함 이상)가 있으면 걸린다
@@ -78,3 +79,31 @@ extends Resource
 @export var fav_hope: float = 4.0              ## 단골이 좋아하는 인형이 기계에 있으면 들어올 때 기대 +
 @export var fav_rep: float = 3.0               ## 단골이 좋아하는 인형을 뽑으면 평판 +(그리고 기분 좋게 떠난다)
 @export var regular_names: PackedStringArray = ["골목 끝 김 영감", "꼬마 민지", "늘 지각하는 회사원", "은퇴한 선장", "세탁소 아주머니", "수집가 박 씨", "밤 근무 간호사", "자칭 행운아"]
+
+@export_group("손으로 하는 일 2")
+## 손잡이 타이밍(손님이 돌리는 동안 기계를 누른다): 한 번 돌리는 시간 중 몇 할 자리인가.
+@export var nudge_lo: float = 0.5
+@export var nudge_hi: float = 0.8
+@export var nudge_center: float = 0.65
+@export var nudge_perfect: float = 0.06        ## 가운데 ± 이만큼이면 완벽
+@export var nudge_hope: float = 2.0            ## 좋음: 손님 기대 +(완벽은 두 배)
+@export var nudge_tip: int = 1                 ## 좋음: 팁(완벽은 nudge_tip_perfect)
+@export var nudge_tip_perfect: int = 3
+@export var nudge_miss_hope: float = 0.6       ## 헛누름: 손님 기대 −
+## 대박 캡슐 바꿔치기: 진귀 이상이 나오면 이 초 동안 캡슐을 눌러 싼 것으로 바꾼다.
+@export var swap_window: float = 1.2
+@export var swap_notice: float = 0.25          ## 손님이 눈치챌 확률(평판 −swap_rep)
+@export var swap_rep: float = 8.0
+@export var swap_hope: float = 8.0             ## 바뀐 손님의 실망
+@export var swap_fine: float = 0.5             ## 검사관이 보고 있으면 가진 돈의 몫
+
+@export_group("가게 넓히기와 하루 목표")
+@export var expand_names: PackedStringArray = ["골목 뽑기방", "동네 명소", "번화가 가게", "체인 1호점", "뽑기 제국"]
+@export var expand_costs: PackedInt32Array = [300, 900, 2400, 6000]   ## 다음 단계로 가는 값
+@export var expand_arrive: float = 0.15        ## 단계마다 손님 +
+@export var expand_budget: float = 0.12        ## 단계마다 지갑 +
+@export var expand_queue: int = 2              ## 단계마다 가게에 들 수 있는 손님 +
+@export var goal_base: int = 40                ## 하루 목표 수입: base + per_day × (날 − 1), 단계마다 × (1 + goal_stage)
+@export var goal_per_day: int = 15
+@export var goal_stage: float = 0.5
+@export var goal_bonus: float = 0.3            ## 목표를 넘으면 목표의 이 몫을 보너스로

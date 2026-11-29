@@ -40,6 +40,7 @@ func _init() -> void:
 	_store_rotation()
 	_requests()
 	_favs()
+	_hands2()
 	_hands()
 	_decor()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
@@ -164,6 +165,9 @@ func _treasure_lost() -> void:
 	c.budget = 100
 	r._set_state(c, Customer.State.ROLLING)
 	r._roll(c)
+	check(c.pending == &"heirloom_pen" and lost.is_empty(), "대박 캡슐은 바꿔치기 시간 동안 기다린다")
+	for i in int(r.data.swap_window * 30.0) + 2:
+		r._step_customer(c)
 	check(lost == [&"heirloom_pen"] and jp == [5], "가보 대박이면 보물을 잃는다")
 	check(not r.stock.has(&"heirloom_pen") and r.reputation > rep0, "보물은 기계에서 빠지고 평판은 오른다")
 	check(c.state == Customer.State.LEAVING, "대박 손님은 들고 떠난다")
@@ -182,12 +186,12 @@ func _inspector() -> void:
 		var rep0: float = r.reputation
 		var t: int = 0
 		while res.is_empty() and t < 30 * 30:
-			if revert and r.clock > 5.0:
-				r.set_rig(4, 1.0)   # 걸어오는 동안 되돌린다
+			if revert and r.clock > 1.5:
+				r.set_rig(4, 1.0)   # 변장한 검사관을 알아채고 돌리기 전에 되돌린다
 			r.step()
 			t += 1
 		if revert:
-			check(res.size() == 1 and res[0][0] == false, "걸어오는 동안 되돌리면 넘어간다")
+			check(res.size() == 1 and res[0][0] == false, "돌리기 전에 되돌리면 넘어간다")
 		else:
 			check(res.size() == 1 and res[0][0] == true and r.money < 100 + r.stats.income and r.reputation < rep0, "조작이 걸리면 벌금과 평판 감소")
 
@@ -537,7 +541,11 @@ func _hands() -> void:
 	check(r.clean(tid) and not r.trash.has(tid) and r.arrive_rate() > dirty, "치우면 손님이 다시 는다")
 	check(not r.clean(tid), "치운 것은 또 못 치운다")
 	var r2 := d.new_rules(14)
-	_day_partial(r2, 60.0)
+	for sd in range(14, 30):
+		r2 = d.new_rules(sd)
+		_day_partial(r2, 60.0)
+		if not r2.coins.is_empty():
+			break
 	if not r2.coins.is_empty():
 		var cid: int = r2.coins.keys()[0]
 		var amt: int = r2.coins[cid]
@@ -624,3 +632,90 @@ func _favs() -> void:
 		if not won.is_empty():
 			break
 	check(won == [&"bunny_moon"] and r.reputation > rep0, "최애를 뽑으면 알리고 평판이 오른다")
+
+
+func _hands2() -> void:
+	# 손잡이 타이밍
+	var r := d.new_rules(31)
+	r.start_day()
+	var c := r._new_customer(Customer.Kind.GUEST)
+	c.machine = 0
+	r._set_state(c, Customer.State.ROLLING)
+	var res: Array = []
+	r.nudged.connect(func(_c: Customer, k: int, tip: int) -> void: res.append([k, tip]))
+	c.t = r.data.roll_time * r.data.nudge_center
+	var m0: int = r.money
+	var h0: float = c.hope
+	check(r.nudge(0) == 2 and r.money == m0 + r.data.nudge_tip_perfect and c.hope > h0, "가운데서 누르면 완벽: 팁과 기대")
+	check(r.nudge(0) == -1, "한 번 돌릴 때 한 번만")
+	c.nudged = false
+	c.t = r.data.roll_time * (r.data.nudge_lo + 0.01)
+	check(r.nudge(0) == 1, "좋은 자리면 좋음")
+	c.nudged = false
+	c.t = r.data.roll_time * 0.1
+	h0 = c.hope
+	check(r.nudge(0) == 0 and c.hope < h0, "헛누르면 기대가 준다")
+	check(r.nudge(1) == -1, "아무도 안 돌리는 기계는 판정 없음")
+	# 바꿔치기
+	var s := d.new_rules(32)
+	s.start_day()
+	s.stock.clear()
+	s.stock.append_array([&"heirloom_pen", &"bear_scruffy"])
+	s.data = s.data.duplicate()
+	s.data.sign_odds = PackedInt32Array([0, 0, 0, 0, 0, 1])
+	s.data.swap_notice = 0.0
+	var lost: Array = []
+	s.treasure_lost.connect(func(id: StringName) -> void: lost.append(id))
+	var g := s._new_customer(Customer.Kind.GUEST)
+	g.budget = 100
+	g.machine = 0
+	s._set_state(g, Customer.State.ROLLING)
+	s._roll(g)
+	check(g.pending == &"heirloom_pen", "보물 캡슐이 나왔다")
+	check(s.swap(g.id) and s.stock.has(&"heirloom_pen") and g.got == [&"bear_scruffy"] and lost.is_empty(), "바꿔치기: 보물은 기계로, 손님은 곰돌이")
+	check(g.state == Customer.State.ROLLING and not s.swap(g.id), "바꾼 뒤 손님은 계속 돌린다")
+	# 검사관이 보고 있으면 걸린다
+	var ins := s._new_customer(Customer.Kind.INSPECTOR)
+	var cau: Array = []
+	s.inspected.connect(func(cg: bool, _f: int) -> void: cau.append(cg))
+	s.money = 200
+	g.got.clear()
+	s.stock.erase(&"bear_scruffy")
+	s._roll(g)
+	check(g.pending == &"heirloom_pen" and s.swap(g.id) and cau == [true] and s.money < 200, "검사관 앞에서 바꾸면 벌금")
+	check(ins.state == Customer.State.LEAVING, "들킨 뒤 검사관은 나간다")
+	# 변장한 검사관: 조작 중이면 첫 돌림에서 걸린다
+	var t := d.new_rules(33)
+	t.start_day()
+	t.set_rig(3, 0.3)
+	var v: Array = []
+	t.inspected.connect(func(cg: bool, _f: int) -> void: v.append(cg))
+	var i2 := t._new_customer(Customer.Kind.INSPECTOR)
+	i2.budget = 99
+	t._set_state(i2, Customer.State.ROLLING)
+	t._roll(i2)
+	check(v == [true], "변장한 검사관은 돌리기 전에 확률을 본다")
+	# 하루 목표와 넓히기
+	var u := d.new_rules(34)
+	u.start_day()
+	var gl: Array = []
+	u.goal_reached.connect(func(tg: int, b: int) -> void: gl.append(b))
+	var target: int = u.goal()
+	u.stats.income = target - 1
+	u.money = 0
+	u.nudged.connect(func(_c, _k, _t) -> void: pass)
+	var w := u._new_customer(Customer.Kind.GUEST)
+	w.machine = 0
+	u._set_state(w, Customer.State.ROLLING)
+	w.t = u.data.roll_time * u.data.nudge_center
+	u.nudge(0)
+	check(gl.size() == 1 and u.money == u.data.nudge_tip_perfect + gl[0], "목표 수입을 넘으면 보너스 한 번")
+	check(not u.expand(), "돈이 모자라면 못 넓힌다")
+	u.money = u.expand_cost()
+	var a0: float = u.arrive_rate()
+	check(u.expand() and u.stage == 1 and u.money == 0 and u.arrive_rate() > a0 and u.max_guests() > u.data.max_customers, "넓히면 손님·자리가 는다")
+	check(u.goal() > target, "넓히면 목표도 오른다")
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(u.to_dict()))
+	var b := d.new_rules(35)
+	b.from_dict(dd)
+	check(b.stage == 1, "넓힌 단계는 저장된다")

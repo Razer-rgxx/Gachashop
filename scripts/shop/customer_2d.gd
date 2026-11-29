@@ -17,6 +17,10 @@ var look: StringName = &""   ## 단골 장식
 var look_color: Color = Color.WHITE
 var fav: PrizeData = null    ## 단골의 최애 인형(생각 풍선)
 var _bubble_t: float = 0.0
+const CAPSULE_AT := Vector2(0, -60)   ## 바꿔치기 캡슐 자리(발 기준)
+var _pend: PrizeData = null
+var _pend_col: Color = Color.WHITE
+var _pend_secs: float = 1.0
 var _heart: bool = false
 var _walk: float = 0.0
 var _moving: bool = false
@@ -59,6 +63,17 @@ func set_regular(look_id: StringName, col: Color, fav_prize: PrizeData) -> void:
 	look_color = col
 	fav = fav_prize
 	_bubble_t = 3.0
+
+
+## 대박 캡슐이 머리 위에 뜬다(누르면 바꿔치기).
+func show_pending(p: PrizeData, col: Color, secs: float) -> void:
+	_pend = p
+	_pend_col = col
+	_pend_secs = secs
+
+
+func hide_pending() -> void:
+	_pend = null
 
 
 ## 최애 인형을 뽑았다: 하트 풍선과 큰 점프.
@@ -148,8 +163,6 @@ func _draw() -> void:
 	if c.kind == Customer.Kind.THIEF:
 		body = Color8(44, 40, 54)
 		head = body
-	elif c.kind == Customer.Kind.INSPECTOR:
-		body = Color8(40, 40, 46)
 	if face == -1 and c.kind != Customer.Kind.THIEF:
 		head = SKIN_ANGRY.lightened(0.35)
 	PersonArt.draw(self, o, {"step": step, "sag": sag, "arms": arms, "body": body, "head": head}, lift)
@@ -162,11 +175,12 @@ func _draw() -> void:
 		draw_rect(Rect2(o + Vector2(-12, -21), Vector2(5, 7)), Color8(150, 120, 80))
 	else:
 		PersonArt.face(self, o, face, sag)
-	if c.kind == Customer.Kind.INSPECTOR:   # 검은 모자, 하얀 서류
-		draw_rect(Rect2(o + Vector2(-9, hy - 7), Vector2(18, 3)), PersonArt.K)
-		draw_rect(Rect2(o + Vector2(-6, hy - 13), Vector2(12, 7)), PersonArt.K)
-		draw_rect(Rect2(o + Vector2(6, -19), Vector2(6, 8)), PersonArt.K)
-		draw_rect(Rect2(o + Vector2(7, -18), Vector2(4, 6)), Color8(236, 236, 226))
+	if c.kind == Customer.Kind.INSPECTOR and fmod(_t + float(c.id) * 0.7, 4.0) < 0.9:   # 변장한 검사관: 가끔 수첩을 꺼내 적는다(유일한 단서)
+		draw_rect(Rect2(o + Vector2(5, -22), Vector2(8, 10)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(6, -21), Vector2(6, 8)), Color8(236, 230, 200))
+		draw_rect(Rect2(o + Vector2(7, -19), Vector2(4, 1)), Color8(120, 120, 140))
+		draw_rect(Rect2(o + Vector2(7, -17), Vector2(3, 1)), Color8(120, 120, 140))
+		draw_rect(Rect2(o + Vector2(12, -24 + (int(_t * 8.0) % 2)), Vector2(1, 5)), Color8(60, 60, 70))   # 연필
 	if c.vip:   # 선글라스와 금빛 모자
 		draw_rect(Rect2(o + Vector2(-4, hy - 1), Vector2(10, 3)), PersonArt.K)
 		draw_rect(Rect2(o + Vector2(-9, hy - 7), Vector2(18, 3)), PersonArt.K)
@@ -190,6 +204,22 @@ func _draw() -> void:
 			var a: float = _t * 4.0 + i * PI / 2.0
 			var p := Vector2(cos(a), sin(a)) * 16.0 + Vector2(0, -24) + o
 			draw_rect(Rect2(p.round(), Vector2(2, 2)), Color(1.0, 0.9, 0.55, 0.9))
+	# 대박 캡슐(바꿔치기 시간): 빛나는 캡슐과 줄어드는 고리
+	if _pend != null and c.pending != &"":
+		var left: float = clampf(1.0 - c.pending_t / maxf(0.01, _pend_secs), 0.0, 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(scale.x, 1.0))
+		var cp: Vector2 = (Vector2(o.x * scale.x, o.y) + CAPSULE_AT + Vector2(0, sin(_t * 10.0) * 1.5)).round()
+		draw_circle(cp, 15.0, Color(_pend_col, 0.22))
+		draw_arc(cp, 15.0, -PI / 2.0, -PI / 2.0 + TAU * left, 24, Color(1, 1, 1, 0.9), 2.0)
+		draw_circle(cp, 9.0, PersonArt.K)
+		draw_circle(cp, 8.0, _pend_col)
+		draw_rect(Rect2(cp + Vector2(-8, 0), Vector2(16, 8)), Color(1, 1, 1, 0.9))
+		draw_rect(Rect2(cp + Vector2(-8, 0), Vector2(16, 1)), PersonArt.K)
+		draw_rect(Rect2(cp + Vector2(-4, -6), Vector2(2, 2)), Color(1, 1, 1, 0.8))
+		if int(_t * 6.0) % 2 == 0:   # 누르라는 손가락 반짝
+			draw_rect(Rect2(cp + Vector2(12, -14), Vector2(2, 2)), Color(1, 1, 1, 0.9))
+			draw_rect(Rect2(cp + Vector2(-14, 10), Vector2(2, 2)), Color(1, 1, 1, 0.9))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# 생각 풍선(단골의 최애 인형). 화면이 뒤집혀도 풍선은 바로 보이게 되돌려 그린다.
 	if fav != null and _bubble_t > 0.0:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(scale.x, 1.0))

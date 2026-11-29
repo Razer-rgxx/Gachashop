@@ -24,6 +24,12 @@ signal thief_struck(prize: StringName)
 signal request_made(name: String, prize: StringName, line: String)
 signal request_done(name: String, line: String, gift: StringName)
 signal fav_won(c: Customer, prize: StringName)   ## 단골이 좋아하는 인형을 뽑았다
+## 손으로 하는 일 2(2026-11-29): 손잡이 타이밍(result 2 완벽, 1 좋음, 0 헛누름), 대박 캡슐 바꿔치기, 하루 목표, 가게 넓히기
+signal nudged(c: Customer, result: int, tip: int)
+signal jackpot_pending(c: Customer, grade: int, prize: StringName)   ## swap_window 초 안에 바꿔치기할 수 있다
+signal swapped(c: Customer, old: StringName, new: StringName, noticed: bool, caught: bool, fine: int)
+signal goal_reached(target: int, bonus: int)
+signal expanded(stage: int)
 ## 시리즈를 다 모았다
 signal series_completed(s: SeriesData)
 ## 손으로 하는 일: 캡슐 껍데기·동전이 떨어졌다, 좀도둑이 들어왔다·잡혔다, 사탕, 채우기
@@ -80,6 +86,7 @@ var _vip_at: float = -1.0
 var inspector_at: float = -1.0       ## 오늘 검사관이 들어올 시각(없으면 -1)
 var stats: Dictionary = {}           ## 오늘: rolls, income, jackpots, angry, happy, lost
 
+var stage: int = 0                   ## 가게 넓히기 단계(0 = 골목 뽑기방)
 var _next_id: int = 1
 var _arrive_acc: float = 0.0
 var _regulars_today: Array[String] = []
@@ -353,7 +360,7 @@ func start_day() -> void:
 	clock = 0.0
 	open = true
 	customers.clear()
-	stats = {"rolls": 0, "income": 0, "jackpots": 0, "angry": 0, "happy": 0, "lost": []}
+	stats = {"rolls": 0, "income": 0, "jackpots": 0, "angry": 0, "happy": 0, "lost": [], "tips": 0, "swaps": 0, "goal_hit": false}
 	_arrive_acc = 0.0
 	inspector_at = -1.0
 	if day >= data.inspector_from_day and rng.randf() < data.inspector_chance:
@@ -559,7 +566,9 @@ func step() -> void:
 		v.hope += 10.0
 	if inspector_at >= 0.0 and clock >= inspector_at:
 		inspector_at = -1.0
-		var ins := _new_customer(Customer.Kind.INSPECTOR)
+		var ins := _new_customer(Customer.Kind.INSPECTOR)   # 손님으로 변장: 줄에 서서 돌리고, 돌릴 때마다 확률을 본다
+		ins.budget = price * data.inspector_rolls
+		ins.hope = 99.0
 		inspector_arrived.emit(ins)
 	for c in customers.duplicate():
 		_step_customer(c)
@@ -579,7 +588,7 @@ func arrive_rate() -> float:
 	var lamp: float = 1.0 + upgrade_value(&"lamp")
 	var flyer: float = data.flyer_boost if flyer_today else 1.0
 	var dirty: float = maxf(0.5, 1.0 - data.trash_penalty * float(trash.size()))
-	return data.arrive_base * rep_k * lure * cheap * lamp * flyer * _ev(&"arrive_mult", 1.0) * (1.0 + series_bonus(&"arrive") + decor_bonus(&"arrive")) * dirty
+	return data.arrive_base * rep_k * lure * cheap * lamp * flyer * _ev(&"arrive_mult", 1.0) * (1.0 + series_bonus(&"arrive") + decor_bonus(&"arrive")) * dirty * (1.0 + data.expand_arrive * stage)
 
 
 func _arrive() -> void:
@@ -589,7 +598,7 @@ func _arrive() -> void:
 			guests += 1
 	if clock > day_length() - data.walk_in_time - data.roll_time:
 		return   # 문 닫기 직전에는 새 손님이 없다
-	if not _regulars_today.is_empty() and guests < data.max_customers and rng.randf() < dt * 0.1:
+	if not _regulars_today.is_empty() and guests < max_guests() and rng.randf() < dt * 0.1:
 		var c := _new_customer(Customer.Kind.REGULAR)
 		c.regular_name = _regulars_today.pop_back()
 		c.hope += 4.0
@@ -601,7 +610,7 @@ func _arrive() -> void:
 	_arrive_acc += arrive_rate() * dt
 	if _arrive_acc >= 1.0:
 		_arrive_acc -= 1.0
-		if guests < data.max_customers:
+		if guests < max_guests():
 			_new_customer(Customer.Kind.GUEST)
 
 
@@ -610,7 +619,7 @@ func _new_customer(kind: int) -> Customer:
 	c.id = _next_id
 	_next_id += 1
 	c.kind = kind
-	c.budget = roundi(float(rng.randi_range(data.budget_min, data.budget_max)) * _ev(&"budget_mult", 1.0) * (1.0 + series_bonus(&"budget") + decor_bonus(&"budget")))
+	c.budget = roundi(float(rng.randi_range(data.budget_min, data.budget_max)) * _ev(&"budget_mult", 1.0) * (1.0 + series_bonus(&"budget") + decor_bonus(&"budget") + data.expand_budget * stage))
 	c.hope = data.hope_start + _ev(&"hope_bonus", 0.0) + series_bonus(&"hope") + decor_bonus(&"hope")
 	customers.append(c)
 	customer_arrived.emit(c)
@@ -632,10 +641,6 @@ func _step_customer(c: Customer) -> void:
 						thief_struck.emit(id)
 					_set_state(c, Customer.State.LEAVING)
 					customer_left.emit(c, 0)
-				elif c.kind == Customer.Kind.INSPECTOR:
-					_set_state(c, Customer.State.ROLLING)
-					customer_reached.emit(c)
-					_inspect(c)
 				elif not _take_machine(c):
 					_set_state(c, Customer.State.WAITING)
 		Customer.State.WAITING:
@@ -645,6 +650,11 @@ func _step_customer(c: Customer) -> void:
 			else:
 				_take_machine(c)
 		Customer.State.ROLLING:
+			if c.pending != &"":   # 대박 캡슐이 나와 있다: 바꿔치기를 기다린다
+				c.pending_t += dt
+				if c.pending_t >= data.swap_window:
+					_resolve(c)
+				return
 			if c.t >= data.roll_time:
 				c.t = 0.0
 				if c.budget < price or c.hope <= 0.0:
@@ -682,6 +692,10 @@ func _set_state(c: Customer, s: int) -> void:
 
 
 func _roll(c: Customer) -> void:
+	c.nudged = false
+	if c.kind == Customer.Kind.INSPECTOR and rigged():   # 변장한 검사관: 돌리기 전에 확률을 본다
+		_inspect(c, true)
+		return
 	c.budget -= price
 	money += price
 	c.rolls += 1
@@ -693,13 +707,35 @@ func _roll(c: Customer) -> void:
 	c.best = maxi(c.best, got)
 	if id != &"":
 		c.got.append(id)
+	_check_goal()
 	if got == 0:
 		var st: float = _stinginess()
 		c.hope -= data.hope_loss + data.price_hope * float(price) + data.cheat_hope * st
 		c.cheated += st
-	else:
+	elif got < JACKPOT_GRADE:
 		c.hope += data.hope_gain[got]
 	rolled.emit(c, got, id)
+	if got >= JACKPOT_GRADE:   # 대박: 바로 주지 않고 swap_window 동안 바꿔치기를 기다린다
+		c.pending = id
+		c.pending_t = 0.0
+		jackpot_pending.emit(c, got, id)
+		return
+	_after_roll(c, got, id)
+
+
+## 대박 캡슐을 그대로 준다(바꿔치기 시간이 지났다).
+func _resolve(c: Customer) -> void:
+	var id: StringName = c.pending
+	c.pending = &""
+	c.t = 0.0
+	var got: int = (prizes[id] as PrizeData).grade
+	c.hope += data.hope_gain[got]
+	_after_roll(c, got, id)
+
+
+func _after_roll(c: Customer, got: int, id: StringName) -> void:
+	if c.kind == Customer.Kind.INSPECTOR and (c.rolls >= data.inspector_rolls or got >= JACKPOT_GRADE):
+		_inspect(c, false)
 	if c.kind == Customer.Kind.REGULAR and id != &"" and id == fav_of(c.regular_name):
 		_rep(data.fav_rep, &"fav")
 		c.hope += 10.0
@@ -718,6 +754,137 @@ func _roll(c: Customer) -> void:
 			lost_treasures.append(id)
 			treasure_lost.emit(id)
 		_leave(c)   # 대박을 뽑으면 들고 떠난다
+
+
+## 귀함 이상 중 하나라도 표지판보다 눈에 띄게 짜면 조작이다.
+func rigged() -> bool:
+	for g in range(2, 6):
+		if rig[g] < data.rig_tolerance:
+			return true
+	return false
+
+
+## 가게 안에 (떠나지 않은) 검사관이 있는가.
+func inspector_here() -> Customer:
+	for c in customers:
+		if c.kind == Customer.Kind.INSPECTOR and c.state != Customer.State.LEAVING and c.state != Customer.State.GONE:
+			return c
+	return null
+
+
+## 손잡이 타이밍: 기계 m을 돌리는 손님이 있으면 판정한다(돌림마다 한 번). 2 완벽, 1 좋음, 0 헛누름, -1 누를 손님 없음.
+func nudge(m: int) -> int:
+	for c in customers:
+		if c.state != Customer.State.ROLLING or c.machine != m or c.pending != &"" or c.kind == Customer.Kind.THIEF:
+			continue
+		if c.nudged:
+			return -1
+		c.nudged = true
+		var ph: float = c.t / data.roll_time
+		var res: int = 0
+		var tip: int = 0
+		if absf(ph - data.nudge_center) <= data.nudge_perfect:
+			res = 2
+			tip = data.nudge_tip_perfect
+			c.hope += data.nudge_hope * 2.0
+			_rep(0.4, &"nudge")
+		elif ph >= data.nudge_lo and ph <= data.nudge_hi:
+			res = 1
+			tip = data.nudge_tip
+			c.hope += data.nudge_hope
+		else:
+			c.hope -= data.nudge_miss_hope
+		if tip > 0:
+			money += tip
+			stats.income += tip
+			stats.tips += tip
+			_check_goal()
+		nudged.emit(c, res, tip)
+		return res
+	return -1
+
+
+## 대박 캡슐 바꿔치기: 나와 있는 캡슐을 기계로 되돌리고 가장 싼 것(괜찮음)을 준다. 없으면 빈 캡슐.
+## 검사관이 가게에 있으면 걸리고(벌금), 아니면 swap_notice 확률로 손님이 눈치챈다(평판).
+func swap(cid: int) -> bool:
+	for c in customers:
+		if c.id != cid or c.pending == &"":
+			continue
+		var old: StringName = c.pending
+		c.pending = &""
+		c.t = 0.0
+		stock.append(old)
+		c.got.erase(old)
+		var cheap: Array = []
+		for id in stock:
+			if (prizes[id] as PrizeData).grade == 1:
+				cheap.append(String(id))
+		cheap.sort()
+		var new: StringName = &""
+		if not cheap.is_empty():
+			new = StringName(cheap[0])
+			stock.erase(new)
+			c.got.append(new)
+		c.best = 0
+		for id in c.got:
+			c.best = maxi(c.best, (prizes[id] as PrizeData).grade)
+		c.hope -= data.swap_hope
+		stats.swaps += 1
+		var ins: Customer = inspector_here()
+		var caught: bool = ins != null
+		var noticed: bool = false
+		var fine: int = 0
+		if caught:
+			fine = int(float(money) * data.swap_fine)
+			money -= fine
+			_rep(-data.inspector_rep, &"inspector")
+		elif rng.randf() < data.swap_notice:
+			noticed = true
+			_rep(-data.swap_rep, &"swap")
+		swapped.emit(c, old, new, noticed, caught, fine)
+		if caught:
+			inspected.emit(true, fine)
+			_leave(ins)
+		return true
+	return false
+
+
+## 오늘의 목표 수입.
+func goal() -> int:
+	return roundi(float(data.goal_base + data.goal_per_day * (day - 1)) * (1.0 + data.goal_stage * stage))
+
+
+func _check_goal() -> void:
+	if not stats.get("goal_hit", true) and int(stats.income) >= goal():
+		stats.goal_hit = true
+		var bonus: int = roundi(goal() * data.goal_bonus)
+		money += bonus
+		goal_reached.emit(goal(), bonus)
+
+
+## 가게에 함께 들 수 있는 손님 수(넓힐수록 많다).
+func max_guests() -> int:
+	return data.max_customers + data.expand_queue * stage
+
+
+## 다음 단계로 넓히는 값(다 넓혔으면 -1).
+func expand_cost() -> int:
+	return data.expand_costs[stage] if stage < data.expand_costs.size() else -1
+
+
+func stage_name(st: int = -1) -> String:
+	var k: int = stage if st < 0 else st
+	return data.expand_names[clampi(k, 0, data.expand_names.size() - 1)]
+
+
+func expand() -> bool:
+	var cost: int = expand_cost()
+	if cost < 0 or money < cost:
+		return false
+	money -= cost
+	stage += 1
+	expanded.emit(stage)
+	return true
 
 
 ## 지금 실제 확률이 표지판보다 짠 몫(0 정직 ~ 1 아주 짬). 귀함 이상만 본다.
@@ -757,10 +924,8 @@ func _leave(c: Customer) -> void:
 	customer_left.emit(c, c.mood)
 
 
-func _inspect(c: Customer) -> void:
-	var caught: bool = false
-	for g in range(2, 6):
-		caught = caught or rig[g] < data.rig_tolerance
+## 검사관 결과: 걸렸으면 벌금과 평판, 아니면 고개를 끄덕이고 나간다.
+func _inspect(c: Customer, caught: bool) -> void:
 	var fine: int = 0
 	if caught:
 		fine = int(float(money) * data.inspector_fine)
@@ -827,7 +992,7 @@ func _end_day() -> void:
 func to_dict() -> Dictionary:
 	return {"v": 1, "day": day, "money": money, "reputation": reputation, "stock": Array(stock).map(func(x): return String(x)),
 		"owned": Array(owned).map(func(x): return String(x)), "rig": Array(rig), "price": price, "regulars": Array(regulars),
-		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
+		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "stage": stage, "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
 
 
 ## 2026-11-29 경품을 인형으로 다시 지으며 바뀐 id(옛 저장을 옮긴다).
@@ -880,6 +1045,7 @@ func from_dict(d: Dictionary) -> void:
 	for e in event_defs:
 		if String((e as EventData).id) == String(d.get("event", "")):
 			event = e
+	stage = clampi(int(d.get("stage", 0)), 0, data.expand_costs.size())
 	money = int(d.get("money", money))
 	reputation = float(d.get("reputation", reputation))
 	price = clampi(int(d.get("price", price)), data.price_min, data.price_max)
@@ -914,7 +1080,7 @@ static func _str_dict(x: Dictionary) -> Dictionary:
 
 ## 결정성 확인용.
 func state_hash() -> int:
-	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today, String(event.id) if event else "", collected.size(), store_today, story, requests, trash, coins, decor, skin]
+	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today, String(event.id) if event else "", collected.size(), store_today, story, requests, trash, coins, decor, skin, stage]
 	for c in customers:
 		parts.append([c.id, c.kind, c.state, snappedf(c.t, 0.001), c.budget, snappedf(c.hope, 0.001), c.rolls, c.best, c.machine])
 	return hash(var_to_str(parts))
