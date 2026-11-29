@@ -63,12 +63,19 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 			_spark(_capsule, Vector2(_rng.randf_range(-20, 20), _rng.randf_range(-10, 30)), 0.5)
 		await get_tree().process_frame
 	_capsule = Vector2.INF
+	# pixelfx 효과(2026-11-29): 닿는 순간 빛이 모이고, 기계 위로 불꽃놀이, 당첨 손님에게 등급 색 빛기둥
+	FxSprite.play(self, "collect-burst", to + Vector2(0, -4))
+	for k in int(big):
+		get_tree().create_timer(0.25 * k).timeout.connect(func() -> void:
+			FxSprite.play(self, "firework-burst", ShopLayout.MACHINE + Vector2((k - 1) * 70, -150 + (k % 2) * 30)))
+	var beam: FxSprite = FxSprite.play(self, ["loot-beam-violet", "loot-beam-violet", "loot-beam-violet", "loot-beam-violet", "loot-beam-gold", "loot-beam-red"][grade], to + Vector2(0, 2))
 	for i in int(18 + 14 * big):
 		var a: float = _rng.randf() * TAU
 		_spark(to + Vector2(0, -26), Vector2(cos(a), sin(a)) * _rng.randf_range(30, 90 + 30 * big), _rng.randf_range(0.5, 1.1))
-	if grade >= 4:   # 종이 꽃가루
-		for i in int(30 * big):
-			_spark(Vector2(_rng.randf_range(20, 340), ShopLayout.FLOOR_TOP - 10), Vector2(_rng.randf_range(-10, 10), _rng.randf_range(40, 90)), _rng.randf_range(1.2, 2.4), Color.from_hsv(_rng.randf(), 0.6, 1.0))
+	if grade >= 4:   # 종이 꽃가루(pixelfx confetti)
+		FxSprite.play(self, "confetti", to + Vector2(0, -8))
+		if grade >= 5:
+			FxSprite.play(self, "confetti", ShopLayout.MACHINE + Vector2(0, -40), true)
 	# 4. 구경꾼
 	var n: int = [0, 0, 0, 3, 5, 8][grade]
 	for i in n:
@@ -79,6 +86,8 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 		people.add_child(o)
 		o.setup(i * 31 + grade, spot.round(), 2.4 + 0.6 * big)
 	await get_tree().create_timer(1.0 + 0.5 * big).timeout
+	if is_instance_valid(beam):
+		beam.stop_soon(0.6 if not treasure else 0.4)
 	# 5. 보물을 잃는 순간: 느려지고, 빛이 꺼지고, 기계가 잠깐 잿빛
 	if treasure:
 		TplHitStop.hit(get_tree(), 0.3, 0.9, 0.5)
