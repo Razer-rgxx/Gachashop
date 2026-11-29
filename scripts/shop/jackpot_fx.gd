@@ -31,14 +31,20 @@ func busy() -> bool:
 
 
 ## grade: 3~5, winner: 당첨 손님 몸(없으면 기계 앞), treasure: 가게의 보물을 잃는가.
-func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
+var _mach_at: Vector2 = ShopLayout.MACHINE
+
+
+func play(grade: int, color: Color, winner: Node2D, treasure: bool, mach: Machine2D = null) -> void:
+	if mach:
+		machine = mach
+	_mach_at = machine.position
 	_busy = true
 	_color = color
 	var big: float = float(grade - 2)   # 1, 2, 3
 	var to: Vector2 = winner.global_position if winner else ShopLayout.QUEUE[0]
 	if winner and "hold_t" in winner:
 		winner.set("hold_t", 3.0 + 1.2 * big + (2.0 if treasure else 0.0))   # 연출 동안 그 자리에
-	var mach_top: Vector2 = ShopLayout.MACHINE + Vector2(0, -84)
+	var mach_top: Vector2 = _mach_at + Vector2(0, -84)
 	# 1. 떨림과 달아오름
 	machine.rumble(0.5 + 0.25 * big, color)
 	if sfx:
@@ -55,7 +61,7 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 	# 3. 캡슐이 튀어나와 손님에게(포물선), 빛줄기·불꽃
 	_rays = 0.0
 	create_tween().tween_property(self, "_rays", 1.0, 0.3)
-	var from: Vector2 = ShopLayout.MACHINE + Vector2(0, -10)
+	var from: Vector2 = _mach_at + Vector2(0, -10)
 	var fly: float = 0.55
 	var t: float = 0.0
 	while t < fly:
@@ -73,7 +79,7 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 		sfx.play(&"cheer", -8.0 + big)
 	for k in int(big):
 		get_tree().create_timer(0.25 * k).timeout.connect(func() -> void:
-			FxSprite.play(self, "firework-burst", ShopLayout.MACHINE + Vector2((k - 1) * 70, -150 + (k % 2) * 30))
+			FxSprite.play(self, "firework-burst", _mach_at + Vector2((k - 1) * 70, -150 + (k % 2) * 30))
 			if sfx:
 				sfx.play(&"firework", -9.0))
 	var beam: FxSprite = FxSprite.play(self, ["loot-beam-violet", "loot-beam-violet", "loot-beam-violet", "loot-beam-violet", "loot-beam-gold", "loot-beam-red"][grade], to + Vector2(0, 2))
@@ -83,7 +89,7 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool) -> void:
 	if grade >= 4:   # 종이 꽃가루(pixelfx confetti)
 		FxSprite.play(self, "confetti", to + Vector2(0, -8))
 		if grade >= 5:
-			FxSprite.play(self, "confetti", ShopLayout.MACHINE + Vector2(0, -40), true)
+			FxSprite.play(self, "confetti", _mach_at + Vector2(0, -40), true)
 	# 4. 구경꾼
 	var n: int = [0, 0, 0, 3, 5, 8][grade]
 	for i in n:
@@ -142,7 +148,7 @@ func _draw() -> void:
 	if _dark > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, ShopLayout.SCREEN), Color(0.02, 0.01, 0.02, _dark))
 	if _rays > 0.0:   # 기계 뒤에서 도는 빛줄기 8개(가늘게)
-		var c: Vector2 = ShopLayout.MACHINE + Vector2(0, -84)
+		var c: Vector2 = _mach_at + Vector2(0, -84)
 		for i in 8:
 			var a: float = _ray_angle + i * TAU / 8.0
 			var tip1: Vector2 = c + Vector2(cos(a - 0.06), sin(a - 0.06)) * 220.0

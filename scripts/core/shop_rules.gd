@@ -40,6 +40,11 @@ var owned: Array[StringName] = []    ## 창고(기계 밖)
 var customers: Array[Customer] = []
 var regulars: Array[String] = []     ## 다음 날 다시 올 단골 이름
 var lost_treasures: Array[StringName] = []   ## 지금까지 잃은 가게의 보물(다시 못 산다)
+var upgrade_defs: Dictionary = {}    ## id → UpgradeData
+var upgrades: Dictionary = {}        ## id → 단계(가게 키우기)
+var showcase: Array[StringName] = [] ## 보물 진열장(기계 밖, 잃지 않는다)
+var flyer_today: bool = false        ## 오늘 전단지를 돌렸다(하루 사이에 사고, 그날 끝나면 사라진다)
+var flyer_next: bool = false
 var inspector_at: float = -1.0       ## 오늘 검사관이 들어올 시각(없으면 -1)
 var stats: Dictionary = {}           ## 오늘: rolls, income, jackpots, angry, happy, lost
 
@@ -48,8 +53,10 @@ var _arrive_acc: float = 0.0
 var _regulars_today: Array[String] = []
 
 
-func _init(d: ShopData, prize_list: Array, seed_value: int = 1) -> void:
+func _init(d: ShopData, prize_list: Array, seed_value: int = 1, upgrade_list: Array = []) -> void:
 	data = d
+	for u in upgrade_list:
+		upgrade_defs[(u as UpgradeData).id] = u
 	for p in prize_list:
 		prizes[(p as PrizeData).id] = p
 	rng.seed = seed_value
@@ -74,6 +81,8 @@ func start_day() -> void:
 		inspector_at = rng.randf_range(data.day_length * 0.15, data.day_length * 0.75)
 	_regulars_today = regulars.duplicate()
 	regulars.clear()
+	flyer_today = flyer_next
+	flyer_next = false
 
 
 # ---------------------------------------------------------------- 사장의 조작(틱 사이)
@@ -109,11 +118,80 @@ func take(id: StringName) -> bool:
 ## 상점에서 산다(하루 사이). 보물은 살 수 없다.
 func buy(id: StringName) -> bool:
 	var p: PrizeData = prizes.get(id)
-	if p == null or p.treasure or money < p.cost:
+	if p == null or p.treasure or p.auction_only or money < p.cost:
 		return false
 	money -= p.cost
 	owned.append(id)
 	return true
+
+
+# ---------------------------------------------------------------- 가게 키우기와 돈 쓸 곳(하루 사이)
+
+func level(id: StringName) -> int:
+	return int(upgrades.get(id, 0))
+
+
+## 한 단계의 효과 × 지금 단계.
+func upgrade_value(id: StringName) -> float:
+	var u: UpgradeData = upgrade_defs.get(id)
+	return u.value * float(level(id)) if u else 0.0
+
+
+## 다음 단계 값(다 올렸으면 -1).
+func upgrade_cost(id: StringName) -> int:
+	var u: UpgradeData = upgrade_defs.get(id)
+	if u == null or level(id) >= u.max_level():
+		return -1
+	return u.costs[level(id)]
+
+
+func buy_upgrade(id: StringName) -> bool:
+	var c: int = upgrade_cost(id)
+	if c < 0 or money < c:
+		return false
+	money -= c
+	upgrades[id] = level(id) + 1
+	return true
+
+
+func machine_count() -> int:
+	return 1 + int(upgrade_value(&"machine"))
+
+
+## 다음 날 전단지(그날 손님이 늘어난다).
+func buy_flyer() -> bool:
+	if flyer_next or money < data.flyer_cost:
+		return false
+	money -= data.flyer_cost
+	flyer_next = true
+	return true
+
+
+func showcase_slots() -> int:
+	return level(&"showcase")
+
+
+## 창고의 보물을 진열장으로(자리가 있을 때).
+func to_showcase(id: StringName) -> bool:
+	var p: PrizeData = prizes.get(id)
+	if p == null or not p.treasure or showcase.size() >= showcase_slots() or not owned.has(id):
+		return false
+	owned.erase(id)
+	showcase.append(id)
+	return true
+
+
+func from_showcase(id: StringName) -> bool:
+	if not showcase.has(id):
+		return false
+	showcase.erase(id)
+	owned.append(id)
+	return true
+
+
+## 경매 하나를 연다(하루 사이). 규칙 랜덤을 쓴다.
+func new_auction() -> Auction:
+	return Auction.new(self)
 
 
 # ---------------------------------------------------------------- 확률
@@ -197,8 +275,12 @@ func arrive_rate() -> float:
 	var rep_k: float = clampf(reputation / 50.0, 0.1, 2.0)
 	var tg: int = top_grade()
 	var lure: float = data.lure_per_grade[tg] if tg >= 0 else 0.4
+	if not showcase.is_empty():   # 진열장의 보물: 기계에 넣을 때의 끌림 중 일부
+		lure = maxf(lure, 1.0 + (data.lure_per_grade[5] - 1.0) * upgrade_value(&"showcase") / maxf(1.0, float(level(&"showcase"))))
 	var cheap: float = maxf(0.3, 1.0 + data.cheap_lure * float(data.start_price - price))
-	return data.arrive_base * rep_k * lure * cheap
+	var lamp: float = 1.0 + upgrade_value(&"lamp")
+	var flyer: float = data.flyer_boost if flyer_today else 1.0
+	return data.arrive_base * rep_k * lure * cheap * lamp * flyer
 
 
 func _arrive() -> void:
@@ -239,10 +321,18 @@ func _step_customer(c: Customer) -> void:
 		Customer.State.WALK_IN:
 			var walk: float = data.inspector_walk if c.kind == Customer.Kind.INSPECTOR else data.walk_in_time
 			if c.t >= walk:
-				_set_state(c, Customer.State.ROLLING)
-				customer_reached.emit(c)
 				if c.kind == Customer.Kind.INSPECTOR:
+					_set_state(c, Customer.State.ROLLING)
+					customer_reached.emit(c)
 					_inspect(c)
+				elif not _take_machine(c):
+					_set_state(c, Customer.State.WAITING)
+		Customer.State.WAITING:
+			c.hope -= data.wait_hope_loss * maxf(0.0, 1.0 - upgrade_value(&"chair")) * dt
+			if c.hope <= 0.0:
+				_leave(c)
+			else:
+				_take_machine(c)
 		Customer.State.ROLLING:
 			if c.t >= data.roll_time:
 				c.t = 0.0
@@ -253,6 +343,26 @@ func _step_customer(c: Customer) -> void:
 		Customer.State.LEAVING:
 			if c.t >= data.walk_in_time:
 				c.state = Customer.State.GONE
+
+
+## 빈 기계가 있으면 잡고 돌리기 시작한다. 먼저 온 손님이 먼저(손님 목록 순서).
+func _take_machine(c: Customer) -> bool:
+	for other in customers:
+		if other == c:
+			break
+		if other.state == Customer.State.WAITING:
+			return false   # 앞에 기다리는 손님이 있다
+	var used: Dictionary = {}
+	for o in customers:
+		if o.state == Customer.State.ROLLING and o.machine >= 0:
+			used[o.machine] = true
+	for m in machine_count():
+		if not used.has(m):
+			c.machine = m
+			_set_state(c, Customer.State.ROLLING)
+			customer_reached.emit(c)
+			return true
+	return false
 
 
 func _set_state(c: Customer, s: int) -> void:
@@ -303,6 +413,7 @@ func _leave(c: Customer) -> void:
 	if c.state == Customer.State.LEAVING or c.state == Customer.State.GONE:
 		return
 	_set_state(c, Customer.State.LEAVING)
+	c.machine = -1
 	if c.kind == Customer.Kind.INSPECTOR:
 		customer_left.emit(c, 0)
 		return
@@ -310,7 +421,7 @@ func _leave(c: Customer) -> void:
 		c.mood = 1
 		stats.happy += 1
 		_rep(data.rep_happy, &"happy")
-		if c.kind == Customer.Kind.GUEST and rng.randf() < data.regular_chance:
+		if c.kind == Customer.Kind.GUEST and rng.randf() < data.regular_chance + upgrade_value(&"regulars"):
 			regulars.append(_new_regular_name())
 		elif c.kind == Customer.Kind.REGULAR:
 			regulars.append(c.regular_name)
@@ -375,13 +486,23 @@ func _end_day() -> void:
 func to_dict() -> Dictionary:
 	return {"v": 1, "day": day, "money": money, "reputation": reputation, "stock": Array(stock).map(func(x): return String(x)),
 		"owned": Array(owned).map(func(x): return String(x)), "rig": Array(rig), "price": price, "regulars": Array(regulars),
-		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
+		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
 
 
 ## 저장한 것을 읽는다. 표에 없는 경품 id는 버린다(옛 저장).
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", day))
 	_next_id = int(d.get("next_id", _next_id))
+	upgrades.clear()
+	var up: Dictionary = d.get("upgrades", {})
+	for k in up:
+		if upgrade_defs.has(StringName(k)):
+			upgrades[StringName(k)] = clampi(int(up[k]), 0, (upgrade_defs[StringName(k)] as UpgradeData).max_level())
+	showcase.clear()
+	for id in d.get("showcase", []):
+		if prizes.has(StringName(id)):
+			showcase.append(StringName(id))
+	flyer_next = bool(d.get("flyer_next", false))
 	money = int(d.get("money", money))
 	reputation = float(d.get("reputation", reputation))
 	price = clampi(int(d.get("price", price)), data.price_min, data.price_max)
@@ -409,7 +530,7 @@ func from_dict(d: Dictionary) -> void:
 
 ## 결정성 확인용.
 func state_hash() -> int:
-	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state]
+	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today]
 	for c in customers:
-		parts.append([c.id, c.kind, c.state, snappedf(c.t, 0.001), c.budget, snappedf(c.hope, 0.001), c.rolls, c.best])
+		parts.append([c.id, c.kind, c.state, snappedf(c.t, 0.001), c.budget, snappedf(c.hope, 0.001), c.rolls, c.best, c.machine])
 	return hash(var_to_str(parts))

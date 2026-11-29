@@ -9,3 +9,5 @@ extends Resource
 @export var cost: int = 1
 ## 가게의 보물(한 번 잃으면 다시 살 수 없다).
 @export var treasure: bool = false
+## 경매에서만 나온다(상점에서 안 판다).
+@export var auction_only: bool = false

@@ -20,3 +20,19 @@ const QUEUE: Array[Vector2] = [Vector2(180, 288), Vector2(146, 318), Vector2(214
 static func fit(screen_h: float) -> void:
 	FLOOR_BOTTOM = maxf(566.0, screen_h - 74.0)
 	DOOR = Vector2(180, FLOOR_BOTTOM + 24.0)
+
+
+## 기계 i(0부터)의 자리, 기계가 n대일 때.
+static func machine_pos(i: int, n: int) -> Vector2:
+	var xs: Array = [[180.0], [128.0, 232.0], [92.0, 180.0, 268.0]][clampi(n, 1, 3) - 1]
+	return Vector2(xs[clampi(i, 0, xs.size() - 1)], MACHINE.y)
+
+
+## 기계 i 앞(돌리는 손님이 서는 곳).
+static func front_of(i: int, n: int) -> Vector2:
+	return machine_pos(i, n) + Vector2(0, 56)
+
+
+## 빈 기계를 기다리는 줄(앞에서부터).
+const WAIT: Array[Vector2] = [Vector2(180, 346), Vector2(156, 366), Vector2(204, 378), Vector2(168, 398), Vector2(196, 416), Vector2(176, 436), Vector2(150, 452)]
+const SHOWCASE: Rect2 = Rect2(16, 190, 54, 34)

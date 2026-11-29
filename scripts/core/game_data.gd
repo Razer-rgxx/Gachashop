@@ -4,6 +4,7 @@ extends RefCounted
 
 var shop: ShopData
 var prizes: Array[PrizeData] = []
+var upgrades: Array[UpgradeData] = []
 
 
 static func load_default() -> GameData:
@@ -18,8 +19,16 @@ static func load_default() -> GameData:
 	names.sort()
 	for n in names:
 		g.prizes.append(load("res://data/prizes/" + n) as PrizeData)
+	var up: Array = []
+	for f in DirAccess.open("res://data/upgrades").get_files():
+		var n2: String = f.trim_suffix(".remap")
+		if n2.ends_with(".tres"):
+			up.append(n2)
+	up.sort()
+	for n2 in up:
+		g.upgrades.append(load("res://data/upgrades/" + n2) as UpgradeData)
 	return g
 
 
 func new_rules(seed_value: int = 1) -> ShopRules:
-	return ShopRules.new(shop, prizes, seed_value)
+	return ShopRules.new(shop, prizes, seed_value, upgrades)

@@ -10,6 +10,7 @@ const SKIN_ANGRY := Color8(220, 110, 90)
 
 var c: Customer
 var spot: Vector2 = ShopLayout.QUEUE[0]
+var face_x: float = ShopLayout.MACHINE.x   ## 돌릴 때 바라보는 기계의 x
 var speed: float = 70.0
 var prize_color: Color = Color(0, 0, 0, 0)   ## 들고 가는 경품 색(없으면 투명)
 var _walk: float = 0.0
@@ -85,7 +86,7 @@ func _process(delta: float) -> void:
 		if absf(d.x) > 0.5:
 			scale.x = -1.0 if d.x < 0.0 else 1.0
 	elif c.state == Customer.State.ROLLING:
-		scale.x = -1.0 if ShopLayout.MACHINE.x < position.x else 1.0   # 기계 쪽을 본다
+		scale.x = -1.0 if face_x < position.x - 1.0 else 1.0   # 기계 쪽을 본다
 	queue_redraw()
 
 

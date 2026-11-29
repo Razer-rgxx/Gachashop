@@ -2,7 +2,7 @@ class_name Customer
 extends RefCounted
 ## 손님 한 명(규칙 상태). 화면은 id로 찾아 그린다.
 
-enum State { WALK_IN, ROLLING, LEAVING, GONE }
+enum State { WALK_IN, ROLLING, LEAVING, GONE, WAITING }   ## WAITING: 빈 기계를 기다리며 줄에 선다
 enum Kind { GUEST, REGULAR, INSPECTOR }
 
 var id: int = 0
@@ -17,3 +17,4 @@ var got: Array[StringName] = []
 var cheated: float = 0.0    ## 꽝마다 쌓는 "속은 느낌"(실제가 표지판보다 짠 몫)
 var mood: int = 0           ## 떠날 때: 1 기분 좋음, -1 화남, 0 그저 그럼
 var regular_name: String = ""
+var machine: int = -1       ## 돌리는 기계 번호(없으면 -1)

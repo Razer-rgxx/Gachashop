@@ -19,13 +19,13 @@ extends Resource
 @export var start_price: int = 3
 ## 첫날 기계에 든 경품과 창고의 경품(id).
 @export var start_stock: PackedStringArray = ["marble", "marble", "marble", "pinwheel", "pinwheel", "pinwheel", "whistle", "whistle", "top", "top", "keyring", "mouse", "watch", "heirloom_pen"]
-@export var start_owned: PackedStringArray = ["marble", "pinwheel", "mouse", "heirloom_ring", "heirloom_cat"]
+@export var start_owned: PackedStringArray = ["marble", "marble", "marble", "marble", "pinwheel", "pinwheel", "pinwheel", "whistle", "whistle", "top", "mouse", "heirloom_ring", "heirloom_cat"]
 
 @export_group("손님")
 @export var arrive_base: float = 0.11          ## 초당 손님(평판 50, 끌림 1, 값 3일 때)
 @export var max_customers: int = 6
 @export var walk_in_time: float = 2.5          ## 문에서 기계까지
-@export var roll_time: float = 1.6             ## 한 번 돌리는 데
+@export var roll_time: float = 0.9             ## 한 번 돌리는 데
 @export var budget_min: int = 6
 @export var budget_max: int = 30
 @export var hope_start: float = 14.0
@@ -35,6 +35,15 @@ extends Resource
 @export var price_hope: float = 0.25           ## 값 1당 꽝 한 번에 더 줄어드는 기대(비쌀수록 빨리 실망)
 @export var lure_per_grade: PackedFloat32Array = [0.6, 0.7, 0.85, 1.0, 1.35, 1.8]   ## 기계에 든 가장 좋은 등급의 끌림
 @export var cheap_lure: float = 0.08           ## 값이 start_price보다 1 쌀 때마다 손님 +8%
+
+@export var wait_hope_loss: float = 0.2        ## 빈 기계를 기다리는 동안 초당 줄어드는 기대
+
+@export_group("돈 쓸 곳")
+@export var flyer_cost: int = 20               ## 전단지(그날 하루)
+@export var flyer_boost: float = 1.4           ## 전단지 돌린 날 손님 배수
+@export var auction_names: PackedStringArray = ["골동품상 노 씨", "멋쟁이 수집가", "말 없는 신사", "옆 가게 사장"]
+@export var auction_treasure_chance: float = 0.15
+@export var auction_treasure_value: int = 140
 
 @export_group("평판")
 @export var rep_happy: float = 2.0             ## 기분 좋게 떠남

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/upgrade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"regulars"
+display_name = "단골 장부"
+desc = "기분 좋게 간 손님이 단골이 될 확률이 오른다."
+costs = PackedInt32Array(60, 140, 280)
+value = 0.1
+order = 1

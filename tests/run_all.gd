@@ -30,6 +30,10 @@ func _init() -> void:
 	_regular_names()
 	_rep_reasons()
 	_save_roundtrip()
+	_machines()
+	_upgrades()
+	_flyer_showcase()
+	_auction()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -43,12 +47,12 @@ func _day(r: ShopRules) -> void:
 
 
 func _data() -> void:
-	check(d.prizes.size() == 15, "경품 15종")
+	check(d.prizes.size() == 17, "경품 17종(경매 보물 둘)")
 	var t: int = 0
 	for p in d.prizes:
 		t += 1 if p.treasure else 0
 		check(p.treasure == (p.grade == 5), "가보만 보물: " + p.display_name)
-	check(t == 3, "보물 셋")
+	check(t == 5, "보물 다섯(경매 둘)")
 	var r := d.new_rules()
 	for id in r.stock + r.owned:
 		check(r.prizes.has(id), "시작 경품 id가 표에 있다: " + id)
@@ -257,3 +261,102 @@ func _save_roundtrip() -> void:
 	var c := d.new_rules(1)
 	c.from_dict({"stock": ["marble", "없는것"], "owned": []})
 	check(c.stock == [&"marble"], "옛 저장의 없는 경품은 버린다")
+
+
+func _rolling(r: ShopRules) -> int:
+	var n: int = 0
+	for c in r.customers:
+		n += 1 if c.state == Customer.State.ROLLING and c.kind != Customer.Kind.INSPECTOR else 0
+	return n
+
+
+func _machines() -> void:
+	var r := d.new_rules(21)
+	r.data = r.data.duplicate()
+	r.data.arrive_base = 1.0
+	r.start_day()
+	var most: int = 0
+	var waited: bool = false
+	for i in 30 * 40:
+		r.step()
+		most = maxi(most, _rolling(r))
+		for c in r.customers:
+			waited = waited or c.state == Customer.State.WAITING
+	check(most == 1 and waited, "기계 하나면 한 명씩 돌리고 나머지는 줄을 선다")
+	var a := d.new_rules(22)
+	var b := d.new_rules(22)
+	b.upgrades[&"machine"] = 2
+	_day(a)
+	_day(b)
+	check(b.machine_count() == 3 and b.stats.rolls > a.stats.rolls, "기계가 늘면 더 많이 돌린다(%d > %d)" % [b.stats.rolls, a.stats.rolls])
+
+
+func _upgrades() -> void:
+	var r := d.new_rules(1)
+	r.money = 1000
+	check(d.upgrades.size() == 5, "가게 키우기 다섯")
+	check(r.buy_upgrade(&"lamp") and r.level(&"lamp") == 1 and r.money == 950, "조명 1단계 50원")
+	var before: float = r.arrive_rate()
+	r.buy_upgrade(&"lamp")
+	check(r.arrive_rate() > before, "조명을 올리면 손님이 더 온다")
+	r.buy_upgrade(&"lamp")
+	check(not r.buy_upgrade(&"lamp") and r.upgrade_cost(&"lamp") == -1, "끝 단계면 더 못 산다")
+	r.money = 10
+	check(not r.buy_upgrade(&"machine"), "돈이 모자라면 못 산다")
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(r.to_dict()))
+	var c := d.new_rules(2)
+	c.from_dict(dd)
+	check(c.level(&"lamp") == 3, "가게 키우기는 저장된다")
+
+
+func _flyer_showcase() -> void:
+	var r := d.new_rules(3)
+	r.money = 500
+	var base: float = r.arrive_rate()
+	check(r.buy_flyer() and not r.buy_flyer(), "전단지는 하루 하나")
+	r.start_day()
+	check(r.flyer_today and absf(r.arrive_rate() / base - d.shop.flyer_boost) < 0.01, "전단지 돌린 날 손님 배수")
+	r.start_day()
+	check(not r.flyer_today, "전단지는 그날만")
+	check(not r.to_showcase(&"heirloom_ring"), "진열장이 없으면 못 둔다")
+	r.buy_upgrade(&"showcase")
+	r.take(&"heirloom_pen")
+	var no_tr: float = r.arrive_rate()
+	check(r.to_showcase(&"heirloom_ring") and not r.owned.has(&"heirloom_ring"), "보물을 진열장에")
+	check(r.arrive_rate() > no_tr, "진열장의 보물도 손님을 끈다")
+	check(not r.to_showcase(&"heirloom_cat"), "진열장 자리는 단계만큼")
+	check(not r.buy(&"lost_crown"), "경매 보물은 상점에서 안 판다")
+
+
+func _auction() -> void:
+	var a := d.new_rules(40)
+	var b := d.new_rules(40)
+	var x := a.new_auction()
+	var y := b.new_auction()
+	check(x.prize == y.prize and x.bidders == y.bidders, "같은 시드면 같은 경매")
+	# 돈이 충분하면 끝까지 올려 산다
+	a.money = 10000
+	var n: int = 0
+	while not x.done and n < 200:
+		x.bid()
+		n += 1
+	var top: int = 0
+	for bd in x.bidders:
+		top = maxi(top, int(bd.max))
+	check(x.won and a.owned.has(x.prize) and a.money == 10000 - x.current, "끝까지 올리면 낙찰, 돈을 낸다")
+	check(x.current <= top + 2 * x.step, "낙찰값은 입찰자 최대값 근처(%d ≤ %d)" % [x.current, top + 2 * x.step])
+	var z := d.new_rules(41).new_auction()
+	z.bid()
+	if not z.done:
+		var r0: int = z.rules.money
+		z.give_up()
+		check(z.done and not z.won and z.rules.money == r0, "포기하면 돈을 안 낸다")
+	var found: bool = false
+	for s in 200:
+		var r := d.new_rules(500 + s)
+		var au := r.new_auction()
+		if (r.prizes[au.prize] as PrizeData).auction_only:
+			found = true
+			check(au.value == d.shop.auction_treasure_value, "경매 보물의 값")
+			break
+	check(found, "가끔 경매에서만 나오는 보물이 나온다")

@@ -4,14 +4,19 @@ extends Node2D
 var data: GameData
 var rules: ShopRules
 var hud: ShopHud
-var machine: Machine2D
+var machines: Array[Machine2D] = []
+var _glows: Array[Glow] = []
+var _low_warned: bool = false
 var cam: Camera2D
 var _people: Node2D
 var _views: Dictionary = {}   # 손님 id → Customer2D
 var _acc: float = 0.0
-var _machine_glow: Glow
 var _fx: JackpotFx
 var sfx: ShopSfx
+var bgm: AudioStreamPlayer
+const BGM_DB: float = -16.0      ## 효과음보다 작게
+const BGM_DUCK_DB: float = -26.0 ## 대박 연출 동안
+const SETTINGS: String = "user://settings.cfg"
 var _shake: float = 0.0
 var _shake_rng := RandomNumberGenerator.new()   # 꾸밈용
 
@@ -31,19 +36,20 @@ func _ready() -> void:
 	street.rules = rules
 	add_child(street)
 	Glow.make(self, ShopLayout.LAMP + Vector2(0, 120), 230.0, Color(1.0, 0.75, 0.45, 0.22))
-	_machine_glow = Glow.make(self, ShopLayout.MACHINE + Vector2(0, -60), 90.0, Color(1.0, 0.7, 0.45, 0.18))
 	_people = Node2D.new()
 	_people.y_sort_enabled = true
 	add_child(_people)
-	machine = Machine2D.new()
-	machine.rules = rules
-	machine.position = ShopLayout.MACHINE
-	_people.add_child(machine)
+	var case := Showcase2D.new()
+	case.rules = rules
+	add_child(case)
 	sfx = ShopSfx.new()
 	add_child(sfx)
+	bgm = AudioStreamPlayer.new()   # 배경음악(AI로 만든 곡: CLAUDE.md의 예외, CREDITS.md)
+	bgm.stream = load("res://assets/music/hollow_sky.ogg")
+	bgm.volume_db = BGM_DB
+	add_child(bgm)
 	_fx = JackpotFx.new()
 	_fx.sfx = sfx
-	_fx.machine = machine
 	_fx.people = _people
 	add_child(_fx)
 	_fx.finished.connect(_on_fx_done)
@@ -53,6 +59,21 @@ func _ready() -> void:
 	hud.next_day_pressed.connect(func() -> void:
 		SaveGame.save(rules)
 		_start_day())
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	hud.music_on = bool(cf.get_value("sound", "music", true))
+	hud._music_btn.text = "음악 켬" if hud.music_on else "음악 끔"
+	if hud.music_on:
+		bgm.play()
+	hud.music_toggled.connect(func(on: bool) -> void:
+		if on:
+			bgm.play()
+		else:
+			bgm.stop()
+		var c2 := ConfigFile.new()
+		c2.load(SETTINGS)
+		c2.set_value("sound", "music", on)
+		c2.save(SETTINGS))
 	hud.restart_pressed.connect(func() -> void:
 		SaveGame.wipe()
 		get_tree().reload_current_scene())
@@ -80,13 +101,33 @@ func _start_day() -> void:
 		(v as Node).queue_free()
 	_views.clear()
 	rules.start_day()
+	_build_machines()
+	_low_warned = false
 	hud.day_money0 = rules.money
 	hud.day_rep0 = rules.reputation
 	hud.title.show_title("%d일째" % rules.day)
 	if rules.day == 1:   # 첫날 길잡이(띠에 하나씩)
-		var tips: Array[String] = ["손님이 기계를 돌리면 돈이 들어온다", "확률: 표지판 몰래 실제 확률을 바꾼다", "가격: 싸면 손님이 많이 온다", "경품: 보물을 넣으면 손님이 몰리지만 잃을 수 있다", "평판 막대가 오른쪽일수록 손님이 많이 온다"]
+		var tips: Array[String] = ["손님이 기계를 돌리면 돈이 들어온다", "확률: 표지판 몰래 실제 확률을 바꾼다", "가격: 싸면 손님이 많이 온다", "경품: 보물을 넣으면 손님이 몰리지만 잃을 수 있다", "평판 막대가 오른쪽일수록 손님이 많이 온다", "기계가 비면 꽝만 나온다: 경품 창에서 창고의 경품을 채우자"]
 		for i in tips.size():
 			get_tree().create_timer(3.5 + i * 3.6).timeout.connect(func() -> void: _say(tips[i], 3.3))
+
+
+## 기계를 지금 대수만큼 다시 세운다(하루 사이에 늘 수 있다).
+func _build_machines() -> void:
+	for m in machines:
+		m.queue_free()
+	for g in _glows:
+		g.queue_free()
+	machines.clear()
+	_glows.clear()
+	var n: int = rules.machine_count()
+	for i in n:
+		var m := Machine2D.new()
+		m.rules = rules
+		m.position = ShopLayout.machine_pos(i, n)
+		_people.add_child(m)
+		machines.append(m)
+		_glows.append(Glow.make(self, m.position + Vector2(0, -60), 90.0, Color(1.0, 0.7, 0.45, 0.18)))
 
 
 func _physics_process(delta: float) -> void:
@@ -95,6 +136,12 @@ func _physics_process(delta: float) -> void:
 		_acc -= rules.dt
 		rules.step()
 	_place_queue()
+	if rules.open:   # 기계가 비어 가면 한 번 알린다
+		if rules.stock.size() <= 2 and not _low_warned:
+			_low_warned = true
+			_say("기계가 비어 간다 · 경품 창에서 채우자", 3.0)
+		elif rules.stock.size() > 4:
+			_low_warned = false
 
 
 func _process(delta: float) -> void:
@@ -103,14 +150,22 @@ func _process(delta: float) -> void:
 	cam.offset = Vector2(roundf(_shake_rng.randf_range(-a, a)), roundf(_shake_rng.randf_range(-a, a)))
 
 
+## 돌리는 손님은 제 기계 앞, 기다리거나 들어오는 손님은 줄에 도착 순서대로.
 func _place_queue() -> void:
 	var i: int = 0
+	var n: int = rules.machine_count()
 	for c in rules.customers:
 		var v: Customer2D = _views.get(c.id)
 		if v == null:
 			continue
-		if c.state == Customer.State.WALK_IN or c.state == Customer.State.ROLLING:
-			v.spot = ShopLayout.QUEUE[mini(i, ShopLayout.QUEUE.size() - 1)]
+		if c.kind == Customer.Kind.INSPECTOR:
+			v.spot = ShopLayout.front_of(0, n) + Vector2(-24, 6)
+			v.face_x = ShopLayout.machine_pos(0, n).x
+		elif c.state == Customer.State.ROLLING and c.machine >= 0:
+			v.spot = ShopLayout.front_of(c.machine, n)
+			v.face_x = ShopLayout.machine_pos(c.machine, n).x
+		elif c.state == Customer.State.WALK_IN or c.state == Customer.State.WAITING:
+			v.spot = ShopLayout.WAIT[mini(i, ShopLayout.WAIT.size() - 1)]
 			i += 1
 	for id in _views.keys():
 		var v: Customer2D = _views[id]
@@ -124,13 +179,19 @@ func _on_arrived(c: Customer) -> void:
 	_people.add_child(v)
 	v.setup(c, rules.data.hope_start)
 	if c.kind == Customer.Kind.INSPECTOR:   # 규칙의 걸어오는 시간에 맞춰 천천히
-		v.speed = ShopLayout.DOOR.distance_to(ShopLayout.QUEUE[0]) / rules.data.inspector_walk
+		v.speed = ShopLayout.DOOR.distance_to(ShopLayout.front_of(0, rules.machine_count())) / rules.data.inspector_walk
 	_views[c.id] = v
 	sfx.play(&"door", -16.0)
 
 
+func _machine_of(c: Customer) -> Machine2D:
+	return machines[clampi(c.machine, 0, machines.size() - 1)] if not machines.is_empty() else null
+
+
 func _on_rolled(c: Customer, grade: int, _id: StringName) -> void:
-	machine.spin()
+	var m: Machine2D = _machine_of(c)
+	if m:
+		m.spin()
 	sfx.play(&"coin", -14.0)
 	sfx.play(&"crank", -12.0)
 	if grade >= 1:
@@ -139,7 +200,9 @@ func _on_rolled(c: Customer, grade: int, _id: StringName) -> void:
 	if v:
 		v.react(grade)
 	if grade >= 1:
-		_machine_glow.flash(rules.data.grade_colors[grade], 0.25 + 0.12 * grade, 0.35 + 0.1 * grade)
+		var gi: int = clampi(c.machine, 0, _glows.size() - 1)
+		if not _glows.is_empty():
+			_glows[gi].flash(rules.data.grade_colors[grade], 0.25 + 0.12 * grade, 0.35 + 0.1 * grade)
 
 
 var _last_win: Array = []   # [등급, 경품 id] 연출이 끝나면 글로 알린다
@@ -156,10 +219,12 @@ func _on_jackpot(c: Customer, grade: int, id: StringName) -> void:
 	_last_win = [grade, id]   # 이 연출의 경품(연출 중 다른 대박이 덮어쓰지 않게 여기서만)
 	hud.band.hide_band()
 	hud.band.modulate.a = 0.0
-	_fx.play(grade, rules.data.grade_colors[grade], _views.get(c.id), p.treasure)
+	create_tween().tween_property(bgm, "volume_db", BGM_DUCK_DB, 0.3)
+	_fx.play(grade, rules.data.grade_colors[grade], _views.get(c.id), p.treasure, _machine_of(c))
 
 
 func _on_fx_done(grade: int, treasure: bool) -> void:
+	create_tween().tween_property(bgm, "volume_db", BGM_DB, 1.2)
 	if _last_win.is_empty():
 		return
 	var p: PrizeData = rules.prizes[_last_win[1]]
