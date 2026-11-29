@@ -11,7 +11,8 @@ extends Resource
 @export var rig_max: float = 1.5
 
 @export_group("하루")
-@export var day_length: float = 180.0          ## 초
+@export var day_length: float = 120.0          ## 초(2026-11-29 사용자 "너무 오래 걸려": 180 → 120)
+@export var first_day_length: float = 70.0     ## 첫날만(배우는 날)
 @export var start_money: int = 80
 @export var start_reputation: float = 50.0     ## 0~100
 @export var price_min: int = 1

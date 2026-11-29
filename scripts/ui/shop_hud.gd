@@ -154,7 +154,7 @@ func _process(_delta: float) -> void:
 	_day.text = "%d일째" % rules.day
 	_money.text = "돈 %d원" % rules.money
 	rep.value = rules.reputation
-	_clock.value = rules.clock / rules.data.day_length * 100.0
+	_clock.value = rules.clock / rules.day_length() * 100.0
 	_tick_inspector(get_process_delta_time())
 	_price_btn.text = "가격 %d원" % rules.price
 

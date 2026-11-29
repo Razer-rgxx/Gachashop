@@ -69,6 +69,11 @@ func _init(d: ShopData, prize_list: Array, seed_value: int = 1, upgrade_list: Ar
 		owned.append(StringName(id))
 
 
+## 오늘 하루의 길이(초). 첫날은 짧다.
+func day_length() -> float:
+	return data.first_day_length if day == 1 else data.day_length
+
+
 ## 하루를 연다(시계 0, 검사관 시각 굴림, 어제 단골이 다시 온다).
 func start_day() -> void:
 	clock = 0.0
@@ -78,7 +83,7 @@ func start_day() -> void:
 	_arrive_acc = 0.0
 	inspector_at = -1.0
 	if day >= data.inspector_from_day and rng.randf() < data.inspector_chance:
-		inspector_at = rng.randf_range(data.day_length * 0.15, data.day_length * 0.75)
+		inspector_at = rng.randf_range(day_length() * 0.15, day_length() * 0.75)
 	_regulars_today = regulars.duplicate()
 	regulars.clear()
 	flyer_today = flyer_next
@@ -266,7 +271,7 @@ func step() -> void:
 	for c in customers.duplicate():
 		_step_customer(c)
 	customers = customers.filter(func(c: Customer) -> bool: return c.state != Customer.State.GONE)
-	if clock >= data.day_length:
+	if clock >= day_length():
 		_end_day()
 
 
@@ -288,7 +293,7 @@ func _arrive() -> void:
 	for c in customers:
 		if c.kind != Customer.Kind.INSPECTOR:
 			guests += 1
-	if clock > data.day_length - data.walk_in_time - data.roll_time:
+	if clock > day_length() - data.walk_in_time - data.roll_time:
 		return   # 문 닫기 직전에는 새 손님이 없다
 	if not _regulars_today.is_empty() and guests < data.max_customers and rng.randf() < dt * 0.1:
 		var c := _new_customer(Customer.Kind.REGULAR)

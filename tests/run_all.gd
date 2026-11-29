@@ -34,6 +34,7 @@ func _init() -> void:
 	_upgrades()
 	_flyer_showcase()
 	_auction()
+	_day_lengths()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -360,3 +361,19 @@ func _auction() -> void:
 			check(au.value == d.shop.auction_treasure_value, "경매 보물의 값")
 			break
 	check(found, "가끔 경매에서만 나오는 보물이 나온다")
+
+
+func _day_lengths() -> void:
+	var r := d.new_rules(5)
+	var n: int = 0
+	r.start_day()
+	while r.open:
+		r.step()
+		n += 1
+	check(absf(float(n) * r.dt - d.shop.first_day_length) < 0.1, "첫날은 %.0f초" % d.shop.first_day_length)
+	r.start_day()
+	n = 0
+	while r.open:
+		r.step()
+		n += 1
+	check(absf(float(n) * r.dt - d.shop.day_length) < 0.1, "둘째 날부터 %.0f초" % d.shop.day_length)
