@@ -24,8 +24,7 @@ signal thief_struck(prize: StringName)
 signal request_made(name: String, prize: StringName, line: String)
 signal request_done(name: String, line: String, gift: StringName)
 signal fav_won(c: Customer, prize: StringName)   ## 단골이 좋아하는 인형을 뽑았다
-## 손으로 하는 일 2(2026-11-29): 손잡이 타이밍(result 2 완벽, 1 좋음, 0 헛누름), 대박 캡슐 바꿔치기, 하루 목표, 가게 넓히기
-signal nudged(c: Customer, result: int, tip: int)
+## 손으로 하는 일 2(2026-11-29): 대박 캡슐 바꿔치기, 하루 목표, 가게 넓히기(손잡이 타이밍은 사용자가 재미없다고 해 뺐다)
 signal jackpot_pending(c: Customer, grade: int, prize: StringName)   ## swap_window 초 안에 바꿔치기할 수 있다
 signal swapped(c: Customer, old: StringName, new: StringName, noticed: bool, caught: bool, fine: int)
 signal goal_reached(target: int, bonus: int)
@@ -360,7 +359,7 @@ func start_day() -> void:
 	clock = 0.0
 	open = true
 	customers.clear()
-	stats = {"rolls": 0, "income": 0, "jackpots": 0, "angry": 0, "happy": 0, "lost": [], "tips": 0, "swaps": 0, "goal_hit": false}
+	stats = {"rolls": 0, "income": 0, "jackpots": 0, "angry": 0, "happy": 0, "lost": [], "swaps": 0, "goal_hit": false}
 	_arrive_acc = 0.0
 	inspector_at = -1.0
 	if day >= data.inspector_from_day and rng.randf() < data.inspector_chance:
@@ -692,7 +691,6 @@ func _set_state(c: Customer, s: int) -> void:
 
 
 func _roll(c: Customer) -> void:
-	c.nudged = false
 	if c.kind == Customer.Kind.INSPECTOR and rigged():   # 변장한 검사관: 돌리기 전에 확률을 본다
 		_inspect(c, true)
 		return
@@ -770,38 +768,6 @@ func inspector_here() -> Customer:
 		if c.kind == Customer.Kind.INSPECTOR and c.state != Customer.State.LEAVING and c.state != Customer.State.GONE:
 			return c
 	return null
-
-
-## 손잡이 타이밍: 기계 m을 돌리는 손님이 있으면 판정한다(돌림마다 한 번). 2 완벽, 1 좋음, 0 헛누름, -1 누를 손님 없음.
-func nudge(m: int) -> int:
-	for c in customers:
-		if c.state != Customer.State.ROLLING or c.machine != m or c.pending != &"" or c.kind == Customer.Kind.THIEF:
-			continue
-		if c.nudged:
-			return -1
-		c.nudged = true
-		var ph: float = c.t / data.roll_time
-		var res: int = 0
-		var tip: int = 0
-		if absf(ph - data.nudge_center) <= data.nudge_perfect:
-			res = 2
-			tip = data.nudge_tip_perfect
-			c.hope += data.nudge_hope * 2.0
-			_rep(0.4, &"nudge")
-		elif ph >= data.nudge_lo and ph <= data.nudge_hi:
-			res = 1
-			tip = data.nudge_tip
-			c.hope += data.nudge_hope
-		else:
-			c.hope -= data.nudge_miss_hope
-		if tip > 0:
-			money += tip
-			stats.income += tip
-			stats.tips += tip
-			_check_goal()
-		nudged.emit(c, res, tip)
-		return res
-	return -1
 
 
 ## 대박 캡슐 바꿔치기: 나와 있는 캡슐을 기계로 되돌리고 가장 싼 것(괜찮음)을 준다. 없으면 빈 캡슐.

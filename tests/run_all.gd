@@ -635,27 +635,6 @@ func _favs() -> void:
 
 
 func _hands2() -> void:
-	# 손잡이 타이밍
-	var r := d.new_rules(31)
-	r.start_day()
-	var c := r._new_customer(Customer.Kind.GUEST)
-	c.machine = 0
-	r._set_state(c, Customer.State.ROLLING)
-	var res: Array = []
-	r.nudged.connect(func(_c: Customer, k: int, tip: int) -> void: res.append([k, tip]))
-	c.t = r.data.roll_time * r.data.nudge_center
-	var m0: int = r.money
-	var h0: float = c.hope
-	check(r.nudge(0) == 2 and r.money == m0 + r.data.nudge_tip_perfect and c.hope > h0, "가운데서 누르면 완벽: 팁과 기대")
-	check(r.nudge(0) == -1, "한 번 돌릴 때 한 번만")
-	c.nudged = false
-	c.t = r.data.roll_time * (r.data.nudge_lo + 0.01)
-	check(r.nudge(0) == 1, "좋은 자리면 좋음")
-	c.nudged = false
-	c.t = r.data.roll_time * 0.1
-	h0 = c.hope
-	check(r.nudge(0) == 0 and c.hope < h0, "헛누르면 기대가 준다")
-	check(r.nudge(1) == -1, "아무도 안 돌리는 기계는 판정 없음")
 	# 바꿔치기
 	var s := d.new_rules(32)
 	s.start_day()
@@ -703,13 +682,12 @@ func _hands2() -> void:
 	var target: int = u.goal()
 	u.stats.income = target - 1
 	u.money = 0
-	u.nudged.connect(func(_c, _k, _t) -> void: pass)
 	var w := u._new_customer(Customer.Kind.GUEST)
-	w.machine = 0
+	w.budget = 99
 	u._set_state(w, Customer.State.ROLLING)
-	w.t = u.data.roll_time * u.data.nudge_center
-	u.nudge(0)
-	check(gl.size() == 1 and u.money == u.data.nudge_tip_perfect + gl[0], "목표 수입을 넘으면 보너스 한 번")
+	u._roll(w)
+	u._check_goal()
+	check(gl.size() == 1 and u.money == u.price + gl[0], "목표 수입을 넘으면 보너스 한 번")
 	check(not u.expand(), "돈이 모자라면 못 넓힌다")
 	u.money = u.expand_cost()
 	var a0: float = u.arrive_rate()

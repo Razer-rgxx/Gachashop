@@ -424,7 +424,7 @@ func open_day_end() -> void:
 	box.add_child(label("평판  %+d  (지금 %d)" % [roundi(dr), roundi(rules.reputation)], 12, Color8(120, 210, 120) if dr >= 0.0 else Color8(235, 110, 95)))
 	box.add_child(label("손님이 %d번 돌렸고, 대박이 %d번 터졌다" % [s.rolls, s.jackpots], 12))
 	box.add_child(label("기분 좋게 간 손님 %d · 화나서 간 손님 %d" % [s.happy, s.angry], 12))
-	box.add_child(label("손잡이 팁 %d원 · 바꿔치기 %d번 · 목표 %s" % [int(s.get("tips", 0)), int(s.get("swaps", 0)), "달성!" if s.get("goal_hit", false) else "못 채움"], 12, Color8(120, 210, 120) if s.get("goal_hit", false) else MUTED))
+	box.add_child(label("바꿔치기 %d번 · 목표 %s" % [int(s.get("swaps", 0)), "달성!" if s.get("goal_hit", false) else "못 채움"], 12, Color8(120, 210, 120) if s.get("goal_hit", false) else MUTED))
 	for id in s.lost:
 		box.add_child(label("잃은 보물: " + (rules.prizes[id] as PrizeData).display_name, 12, Color(0.95, 0.45, 0.35)))
 	if not rules.regulars.is_empty():

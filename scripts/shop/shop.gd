@@ -145,7 +145,6 @@ func _ready() -> void:
 	rules.inspected.connect(func(caught: bool, fine: int) -> void:   # 변장한 검사관(알림 없이 손님처럼 온다)
 		_shake = maxf(_shake, 0.6 if caught else 0.0)
 		_say(("그 손님은 검사관이었다! 조작이 걸렸다 · 벌금 %d원" % fine) if caught else "수첩을 든 손님이 고개를 끄덕이고 나갔다 · 검사관이었다", 3.5))
-	rules.nudged.connect(_on_nudged)
 	rules.jackpot_pending.connect(_on_pending)
 	rules.swapped.connect(_on_swapped)
 	rules.goal_reached.connect(func(target: int, bonus: int) -> void:
@@ -217,7 +216,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_update_gauges()
 	_shake = maxf(0.0, _shake - delta * 3.0)
 	var a: float = _shake * _shake * 6.0
 	cam.offset = Vector2(roundf(_shake_rng.randf_range(-a, a)), roundf(_shake_rng.randf_range(-a, a)))
@@ -340,40 +338,6 @@ func _on_left(c: Customer, mood: int) -> void:
 		sfx.play(&"stomp", -10.0)
 
 
-## 기계 m을 지금 돌리는 손님(대박 캡슐을 기다리는 중이면 없음).
-func _roller(m: int) -> Customer:
-	for c in rules.customers:
-		if c.state == Customer.State.ROLLING and c.machine == m and c.pending == &"" and c.kind != Customer.Kind.THIEF:
-			return c
-	return null
-
-
-## 손잡이 게이지: 돌리는 손님이 있는 기계마다 바늘(한 번 돌리는 시간 중 지금 자리).
-func _update_gauges() -> void:
-	for i in machines.size():
-		var c: Customer = _roller(i)
-		machines[i].gauge = c.t / rules.data.roll_time if c and not c.nudged else -1.0
-
-
-func _on_nudged(c: Customer, res: int, tip: int) -> void:
-	var m: Machine2D = _machine_of(c)
-	var at: Vector2 = (m.position if m else ShopLayout.MACHINE) + Vector2(0, -2)
-	if m:
-		m.judge(res)
-	match res:
-		2:
-			floor_items.pop("완벽! +%d원" % tip, at + Vector2(0, -8), Color8(250, 210, 90))
-			sfx.play(&"pop", -6.0)
-			_shake = maxf(_shake, 0.25)
-		1:
-			floor_items.pop("좋아 +%d원" % tip, at + Vector2(0, -8), Color8(140, 220, 140))
-			sfx.play(&"pop", -10.0)
-		_:
-			floor_items.pop("삐끗", at + Vector2(0, -8), Color8(200, 160, 160))
-	if tip > 0 and m:
-		_coin_fly.fly(m.position + Vector2(0, -20), hud.money_pos(), tip)
-
-
 ## 대박 캡슐: swap_window 동안 손님 머리 위에 떠 있고, 누르면 바꿔치기.
 func _on_pending(c: Customer, grade: int, id: StringName) -> void:
 	var v: Customer2D = _views.get(c.id)
@@ -424,7 +388,7 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## 누른 자리의 것을 한다. 순서: 대박 캡슐(바꿔치기) → 좀도둑 → 동전 → 껍데기 → 손님(사탕) → 기계(손잡이 타이밍, 아무도 안 돌리면 채우기) → 카운터 시계(장터).
+## 누른 자리의 것을 한다. 순서: 대박 캡슐(바꿔치기) → 좀도둑 → 동전 → 껍데기 → 손님(사탕) → 기계(채우기) → 카운터 시계(장터).
 func _tap(at: Vector2) -> bool:
 	for c in rules.customers:
 		if c.pending == &"":
@@ -465,11 +429,6 @@ func _tap(at: Vector2) -> bool:
 				return true
 	for m in machines:
 		if Rect2(m.position + Vector2(-34, -120), Vector2(68, 136)).has_point(at):
-			var mi: int = machines.find(m)
-			if _roller(mi) != null:   # 돌리는 손님이 있으면 손잡이 타이밍
-				if rules.nudge(mi) == -1:
-					floor_items.pop("한 번만", m.position + Vector2(0, -126), Color8(200, 200, 200))
-				return true
 			var n: int = rules.refill()
 			floor_items.pop("+%d개" % n if n > 0 else "창고가 비었다", m.position + Vector2(0, -126), Color8(240, 200, 80) if n > 0 else Color8(235, 110, 95))
 			if n > 0:

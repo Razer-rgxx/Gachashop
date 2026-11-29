@@ -81,15 +81,6 @@ extends Resource
 @export var regular_names: PackedStringArray = ["골목 끝 김 영감", "꼬마 민지", "늘 지각하는 회사원", "은퇴한 선장", "세탁소 아주머니", "수집가 박 씨", "밤 근무 간호사", "자칭 행운아"]
 
 @export_group("손으로 하는 일 2")
-## 손잡이 타이밍(손님이 돌리는 동안 기계를 누른다): 한 번 돌리는 시간 중 몇 할 자리인가.
-@export var nudge_lo: float = 0.5
-@export var nudge_hi: float = 0.8
-@export var nudge_center: float = 0.65
-@export var nudge_perfect: float = 0.06        ## 가운데 ± 이만큼이면 완벽
-@export var nudge_hope: float = 2.0            ## 좋음: 손님 기대 +(완벽은 두 배)
-@export var nudge_tip: int = 1                 ## 좋음: 팁(완벽은 nudge_tip_perfect)
-@export var nudge_tip_perfect: int = 3
-@export var nudge_miss_hope: float = 0.6       ## 헛누름: 손님 기대 −
 ## 대박 캡슐 바꿔치기: 진귀 이상이 나오면 이 초 동안 캡슐을 눌러 싼 것으로 바꾼다.
 @export var swap_window: float = 1.2
 @export var swap_notice: float = 0.25          ## 손님이 눈치챌 확률(평판 −swap_rep)

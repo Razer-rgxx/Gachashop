@@ -20,6 +20,5 @@ var regular_name: String = ""
 var machine: int = -1
 var vip: bool = false        ## 유명인(사건)
 var soothed: bool = false    ## 사탕을 받았다(손님마다 한 번)       ## 돌리는 기계 번호(없으면 -1)
-var nudged: bool = false     ## 이번 돌림에 손잡이를 눌러 봤다
 var pending: StringName = &""   ## 바꿔치기를 기다리는 대박 캡슐
 var pending_t: float = 0.0
