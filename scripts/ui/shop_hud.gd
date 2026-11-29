@@ -227,8 +227,18 @@ func window_open() -> bool:
 
 ## 창을 연다. content의 마지막 footer_count개(닫기·가게 열기 같은 단추)는 아래에 고정하고, 나머지는 화면보다 길면 스크롤된다
 ## (2026-11-29 사용자: "보유한 템이 많아지면 나가기 UI가 사라짐").
+var _scroll: ScrollContainer = null
+var _win_key: String = ""
+var _tab_built: int = -1   ## 지금 짓는 창의 탭(_tabs가 적는다)
+
+
 func _open(content: Control, head: String, footer_count: int = 1) -> VBoxContainer:
+	# 같은 창(같은 탭)을 다시 열면(사기·넣기 등) 스크롤 자리를 그대로 둔다(2026-11-29 사용자)
+	var key: String = "%s:%d" % [head, _tab_built]
+	_tab_built = -1
+	var keep: int = _scroll.scroll_vertical if is_instance_valid(_scroll) and _win != null and key == _win_key else 0
 	_close()
+	_win_key = key
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dim.add_child(center)
@@ -253,9 +263,20 @@ func _open(content: Control, head: String, footer_count: int = 1) -> VBoxContain
 	v.add_child(scroll)
 	v.add_child(footer)
 	_win = center
+	_scroll = scroll
 	_fit_scroll.call_deferred(scroll, content, footer)
+	if keep > 0:
+		_restore_scroll.call_deferred(scroll, keep)
 	_dim.open()
 	return v
+
+
+func _restore_scroll(scroll: ScrollContainer, v: int) -> void:
+	if not is_instance_valid(scroll):
+		return
+	await get_tree().process_frame   # 높이가 정해진 뒤
+	if is_instance_valid(scroll):
+		scroll.scroll_vertical = v
 
 
 ## 스크롤 칸 높이: 내용 높이, 하지만 화면에서 위 막대·제목·아래 단추를 뺀 만큼까지.
@@ -446,6 +467,7 @@ func open_day_end() -> void:
 
 ## 밤 장터 위쪽 탭: 상점 / 경매 / 가게 키우기.
 func _tabs(box: VBoxContainer, at: int) -> void:
+	_tab_built = at
 	var row := GridContainer.new()   # 탭이 일곱이라 두 줄(4 + 3)
 	row.columns = 4
 	row.add_theme_constant_override("h_separation", 4)
