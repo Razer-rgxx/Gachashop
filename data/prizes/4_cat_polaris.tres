@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cat_polaris"
+display_name = "북극성 기사 고양이"
+grade = 4
+cost = 25
+treasure = false
+auction_only = false
+series = &"sky"
+shape = &"blob"
+ears = &"cat"
+face = &"star"
+acc = &"armor"
+main = Color(0.941, 0.941, 0.941, 1)
+sub = Color(0.690, 0.753, 0.847, 1)

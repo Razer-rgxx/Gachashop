@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"whale_galaxy"
+display_name = "은하수 고래"
+grade = 3
+cost = 9
+treasure = false
+auction_only = false
+series = &"sky"
+shape = &"fish"
+ears = &"none"
+face = &"star"
+acc = &"spots"
+main = Color(0.157, 0.188, 0.408, 1)
+sub = Color(0.627, 0.784, 1.000, 1)

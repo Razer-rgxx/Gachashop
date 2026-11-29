@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"odd"
-display_name = "기묘한 물건"
+display_name = "고장난 로봇단"
 bonus = &"jackpot_rep"
 value = 0.25
 bonus_text = "대박이 터지면 평판이 25% 더 오른다"

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"raccoon_ramen"
+display_name = "컵라면 너구리"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"yokai"
+shape = &"blob"
+ears = &"round"
+face = &"mask"
+acc = &"cup"
+main = Color(0.627, 0.502, 0.376, 1)
+sub = Color(0.941, 0.910, 0.816, 1)

@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "세탁소 아주머니"
-lines = PackedStringArray("바람개비 하나만. 빨래 마를 때 돌리게.", "남의 얼굴이 비치는 거울? 손님들 얼굴 보면 재밌겠네.", "구름 담은 연적이면 비 오는 날 빨래가 마를까?")
-thanks = PackedStringArray("바람이 잘 들어요.", "어머, 진짜 딴 사람이 보여!", "…진짜 구름이 나와요. 이건 우리 가게 오래된 물건이야.")
-wants = PackedStringArray("pinwheel", "mirror", "inkstone")
-rewards = PackedInt32Array(5, 28, 70)
-gift = &"amber"
+lines = PackedStringArray("비 오는 날엔 개굴이가 최고지. 카운터에 놓게.", "솜사탕 양 있어? 손님들이 좋아하더라고.", "구미호 인형이 복을 부른대. 하나만 구해 줘.")
+thanks = PackedStringArray("아유, 귀여워라.", "가게가 환해졌네.", "이건 우리 가게 복두꺼비 짝꿍이야. 가져가.")
+wants = PackedStringArray("frog_umbrella", "sheep_cotton", "fox_banana")
+rewards = PackedInt32Array(5, 15, 20)
+gift = &"toad_lucky"
+fav = &"sheep_cotton"
+look = &"headband"
+look_color = Color(0.878, 0.314, 0.282, 1)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"raccoon_boss"
+display_name = "골목대장 너구리"
+grade = 4
+cost = 25
+treasure = false
+auction_only = false
+series = &"toys"
+shape = &"blob"
+ears = &"round"
+face = &"mask"
+acc = &"cape"
+main = Color(0.502, 0.439, 0.376, 1)
+sub = Color(0.753, 0.220, 0.220, 1)

@@ -5,7 +5,15 @@
 [resource]
 script = ExtResource("1")
 id = &"heirloom_ring"
-display_name = "맡겨 둔 약혼반지"
+display_name = "봉인된 금빛 캡슐"
 grade = 5
 cost = 0
 treasure = true
+auction_only = false
+series = &""
+shape = &"capsule"
+ears = &"none"
+face = &"none"
+acc = &"star"
+main = Color(0.941, 0.753, 0.251, 1)
+sub = Color(1.000, 0.957, 0.753, 1)

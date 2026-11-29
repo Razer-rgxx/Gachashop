@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"jelly_soft"
+display_name = "말랑 해파리"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"sea"
+shape = &"octo"
+ears = &"none"
+face = &"smile"
+acc = &"none"
+main = Color(0.941, 0.627, 0.784, 1)
+sub = Color(1.000, 0.941, 0.973, 1)

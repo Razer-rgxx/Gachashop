@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"toys"
-display_name = "골목 장난감"
+display_name = "말랑 골목단"
 bonus = &"hope"
 value = 1.5
 bonus_text = "손님이 조금 더 오래 기대한다"

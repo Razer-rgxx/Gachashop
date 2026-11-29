@@ -13,3 +13,15 @@ extends Resource
 @export var auction_only: bool = false
 ## 시리즈(도감 세트). 비면 없음(보물).
 @export var series: StringName = &""
+
+## 인형 모양(화면만, `PrizeArt`가 20×20 픽셀로 짓는다). 등급 2(파랑) 이상은 종류마다 모양이 모두 다르다.
+## shape: blob·robot·ghost·fish·slime·bird·octo·dragon·capsule
+## ears: none·round·cat·bunny·horn·floppy·frog·fox·unicorn·antenna
+## face: dot·sleepy·smile·mask·star·x·angry
+## acc: none·scarf·crown·umbrella·star·halo·glasses·cape·bag·shell·lamp·plate·coin·tails·wings·spots·berry·cup·egg·moon·stripes·armor·compass·patch
+@export var shape: StringName = &"blob"
+@export var ears: StringName = &"none"
+@export var face: StringName = &"dot"
+@export var acc: StringName = &"none"
+@export var main: Color = Color(0.9, 0.9, 0.9)
+@export var sub: Color = Color(0.6, 0.6, 0.6)

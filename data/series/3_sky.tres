@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"sky"
-display_name = "밤하늘"
+display_name = "밤하늘 수호대"
 bonus = &"budget"
 value = 0.15
 bonus_text = "손님 지갑이 15% 두둑하다"

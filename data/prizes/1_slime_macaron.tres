@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"slime_macaron"
+display_name = "마카롱 말랑이"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"dessert"
+shape = &"slime"
+ears = &"none"
+face = &"smile"
+acc = &"none"
+main = Color(0.957, 0.627, 0.753, 1)
+sub = Color(1.000, 0.941, 0.957, 1)

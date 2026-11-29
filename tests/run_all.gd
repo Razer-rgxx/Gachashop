@@ -39,6 +39,7 @@ func _init() -> void:
 	_collection()
 	_store_rotation()
 	_requests()
+	_favs()
 	_hands()
 	_decor()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
@@ -54,7 +55,24 @@ func _day(r: ShopRules) -> void:
 
 
 func _data() -> void:
-	check(d.prizes.size() == 27, "경품 27종(경매 보물 둘 포함)")
+	check(d.prizes.size() == 47, "인형 47종(시리즈 7 × 6, 보물 5)")
+	var looks: Dictionary = {}
+	var dup: int = 0
+	for p in d.prizes:
+		if p.grade >= 2:
+			var k: String = "%s/%s/%s/%s" % [p.shape, p.ears, p.face, p.acc]
+			dup += 1 if looks.has(k) else 0
+			looks[k] = true
+	check(dup == 0, "파랑(등급 2) 이상은 모양이 모두 다르다")
+	var ids: Dictionary = {}
+	for p in d.prizes:
+		ids[p.id] = true
+	var bad: int = 0
+	for st in d.stories:
+		for w in (st as StoryData).wants:
+			bad += 0 if ids.has(StringName(w)) else 1
+		bad += 0 if ids.has(st.gift) and ids.has(st.fav) else 1
+	check(bad == 0, "이야기의 부탁·선물·좋아하는 인형은 모두 표에 있다")
 	for p in d.prizes:
 		check(p.treasure == (p.series == &""), "보물만 시리즈가 없다: " + p.display_name)
 	for sd in d.series:
@@ -102,9 +120,9 @@ func _determinism() -> void:
 func _fallback() -> void:
 	var r := d.new_rules(5)
 	r.stock.clear()
-	r.stock.append(&"top")   # 귀함 하나뿐
+	r.stock.append(&"bunny_mail")   # 귀함 하나뿐
 	var got: StringName = r._take_prize(5)
-	check(got == &"top", "가보가 없으면 있는 아래 등급을 준다")
+	check(got == &"bunny_mail", "가보가 없으면 있는 아래 등급을 준다")
 	check(r._take_prize(5) == &"", "기계가 비면 꽝")
 
 
@@ -208,10 +226,10 @@ func _shop_ops() -> void:
 	var r := d.new_rules()
 	r.money = 10
 	check(not r.buy(&"heirloom_cat"), "보물은 살 수 없다")
-	check(r.buy(&"watch") and r.money == 1 and r.owned.has(&"watch"), "사면 창고로")
-	check(not r.buy(&"top"), "돈이 모자라면 못 산다")
-	check(r.put(&"watch") and r.stock.has(&"watch"), "창고 → 기계")
-	check(r.take(&"watch") and r.owned.has(&"watch"), "기계 → 창고")
+	check(r.buy(&"dragon_choco") and r.money == 1 and r.owned.has(&"dragon_choco"), "사면 창고로")
+	check(not r.buy(&"bunny_mail"), "돈이 모자라면 못 산다")
+	check(r.put(&"dragon_choco") and r.stock.has(&"dragon_choco"), "창고 → 기계")
+	check(r.take(&"dragon_choco") and r.owned.has(&"dragon_choco"), "기계 → 창고")
 	check(not r.put(&"coin"), "없는 것은 못 넣는다")
 
 
@@ -276,7 +294,7 @@ func _save_roundtrip() -> void:
 	check(a.state_hash() == b.state_hash(), "이어 한 날도 같게 돈다")
 	var c := d.new_rules(1)
 	c.from_dict({"stock": ["marble", "없는것"], "owned": []})
-	check(c.stock == [&"marble"], "옛 저장의 없는 경품은 버린다")
+	check(c.stock == [&"bear_scruffy"], "옛 저장: 옛 경품은 새 인형으로, 없는 것은 버린다")
 
 
 func _rolling(r: ShopRules) -> int:
@@ -412,7 +430,7 @@ func _events() -> void:
 	a.event = _event(&"festival")
 	check(a.arrive_rate() > base * 1.5, "축제엔 손님이 많다")
 	a.event = _event(&"wholesale")
-	check(a.price_of(&"watch") == 6, "도매상 할인 날 9원 → 6원")
+	check(a.price_of(&"dragon_choco") == 6, "도매상 할인 날 9원 → 6원")
 	var t := d.new_rules(8)
 	t.day = 2
 	t.start_day()
@@ -446,12 +464,15 @@ func _event(id: StringName) -> EventData:
 
 func _collection() -> void:
 	var r := d.new_rules(4)
-	check(r.collected.has(&"marble") and not r.collected.has(&"conch"), "도감: 처음 가진 것만")
+	check(r.collected.has(&"bear_scruffy") and not r.collected.has(&"crab_shell"), "도감: 처음 가진 것만")
 	check(r.series_bonus(&"hope") == 0.0, "다 모으기 전엔 보너스 없음")
 	var done: Array = []
 	r.series_completed.connect(func(sd: SeriesData) -> void: done.append(sd.id))
 	r.money = 1000
-	r.buy(&"tin_robot")   # 골목 장난감: 구슬·바람개비·피리·팽이·쥐는 처음부터 있다
+	r.store_today.append_array([&"owl_boss", &"raccoon_boss"])   # 말랑 골목단: 곰돌이·개굴이·고양이·토끼는 처음부터 있다
+	r.buy(&"owl_boss")
+	check(done.is_empty(), "하나라도 빠지면 아직")
+	r.buy(&"raccoon_boss")
 	check(done == [&"toys"] and r.series_bonus(&"hope") > 0.0, "시리즈를 다 모으면 알리고 보너스")
 	var c := r._new_customer(Customer.Kind.GUEST)
 	check(c.hope >= d.shop.hope_start + 1.4, "골목 장난감 보너스: 손님 기대")
@@ -487,17 +508,17 @@ func _requests() -> void:
 	r.request_done.connect(func(n: String, _l: String, g: StringName) -> void: done.append([n, g]))
 	var nm: String = "꼬마 민지"
 	r._maybe_request(nm)
-	check(made.size() == 1 and r.requests[nm] == &"mouse", "단골이 오면 부탁한다")
+	check(made.size() == 1 and r.requests[nm] == &"hamster_star", "단골이 오면 부탁한다")
 	r._maybe_request(nm)
 	check(made.size() == 1, "부탁 중이면 또 안 한다")
 	var m0: int = r.money
-	check(r.deliver(nm) and r.money == m0 + 8 and int(r.story[nm]) == 1, "건네면 돈을 받고 다음 장")
+	check(r.deliver(nm) and r.money == m0 + 5 and int(r.story[nm]) == 1, "건네면 돈을 받고 다음 장")
 	check(not r.deliver(nm), "부탁이 없으면 못 건넨다")
-	for w in [&"firefly_jar", &"moon_shard"]:
+	for w in [&"slime_macaron", &"bunny_moon"]:
 		r.owned.append(w)
 		r._maybe_request(nm)
 		r.deliver(nm)
-	check(int(r.story[nm]) == 3 and done[-1][1] == &"comet_feather" and r.owned.has(&"comet_feather"), "마지막 장은 선물")
+	check(int(r.story[nm]) == 3 and done[-1][1] == &"unicorn_jelly" and r.owned.has(&"unicorn_jelly"), "마지막 장은 선물")
 	r._maybe_request(nm)
 	check(not r.requests.has(nm), "이야기가 끝나면 부탁이 없다")
 	var dd: Dictionary = JSON.parse_string(JSON.stringify(r.to_dict()))
@@ -579,3 +600,27 @@ func _decor() -> void:
 	var b := d.new_rules(19)
 	b.from_dict(dd)
 	check(b.decor.size() == r.decor.size() and b.skin == &"skin_gold", "꾸미기는 저장된다")
+
+
+func _favs() -> void:
+	var r := d.new_rules(12)
+	check(r.fav_of("꼬마 민지") == &"bunny_moon", "이야기 단골의 최애 인형은 표대로")
+	var other: StringName = r.fav_of("단골 77")
+	check(r.prizes.has(other) and r.fav_of("단골 77") == other, "이름만 있는 단골도 최애가 늘 같다")
+	var won: Array = []
+	r.fav_won.connect(func(c: Customer, id: StringName) -> void: won.append(id))
+	r.start_day()
+	r.stock.clear()
+	for i in 30:
+		r.stock.append(&"bunny_moon")
+	for g in 6:
+		r.rig[g] = r.data.rig_max
+	var c := r._new_customer(Customer.Kind.REGULAR)
+	c.regular_name = "꼬마 민지"
+	var rep0: float = r.reputation
+	for i in 40:
+		c.budget = 99
+		r._roll(c)
+		if not won.is_empty():
+			break
+	check(won == [&"bunny_moon"] and r.reputation > rep0, "최애를 뽑으면 알리고 평판이 오른다")

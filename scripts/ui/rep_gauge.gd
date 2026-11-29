@@ -18,7 +18,7 @@ func _init() -> void:
 
 
 func pop(delta: float, reason: StringName) -> void:
-	var why: String = {&"happy": "기분 좋은 손님", &"angry": "화난 손님", &"jackpot": "대박 구경", &"inspector": "조작 적발", &"request": "부탁을 들어줌", &"thief": "좀도둑을 잡음"}.get(reason, "")
+	var why: String = {&"happy": "기분 좋은 손님", &"angry": "화난 손님", &"jackpot": "대박 구경", &"inspector": "조작 적발", &"request": "부탁을 들어줌", &"thief": "좀도둑을 잡음", &"fav": "단골이 최애 인형을 뽑음"}.get(reason, "")
 	var txt: String = "%+d %s" % [roundi(delta), why] if absf(delta) >= 0.5 else "%+.1f %s" % [delta, why]
 	_pops.append([txt, Color8(120, 210, 120) if delta > 0.0 else Color8(235, 110, 95), 1.6])
 	if _pops.size() > 2:

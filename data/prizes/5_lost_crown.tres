@@ -5,8 +5,15 @@
 [resource]
 script = ExtResource("1")
 id = &"lost_crown"
-display_name = "주인 잃은 은관"
+display_name = "주인 잃은 왕관 토끼"
 grade = 5
 cost = 0
 treasure = true
 auction_only = true
+series = &""
+shape = &"blob"
+ears = &"bunny"
+face = &"sleepy"
+acc = &"crown"
+main = Color(0.784, 0.784, 0.847, 1)
+sub = Color(0.941, 0.753, 0.251, 1)

@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "은퇴한 선장"
-lines = PackedStringArray("병 속 편지… 바다에 띄운 걸 다시 보고 싶군.", "인어의 빗이라. 젊을 때 소문만 들었지.", "등대 램프를 다시 켜 보고 싶네.")
-thanks = PackedStringArray("읽지 않아도 알 것 같군.", "그 소문, 진짜였구먼.", "불이 꺼지지 않는군. 내 마지막 항해의 기념품을 주지.")
-wants = PackedStringArray("bottle_letter", "mermaid_comb", "lighthouse_lamp")
-rewards = PackedInt32Array(6, 30, 35)
-gift = &"coin"
+lines = PackedStringArray("졸린 고래라… 내 첫 배 이름이 그거였지.", "꽃게 녀석 하나 들이게. 배엔 늘 꽃게가 있었어.", "인어공주 문어. 바다에서 정말 본 적이 있다네, 믿든 말든.")
+thanks = PackedStringArray("출항이다!", "집게가 제법 실하군.", "…이 바다의 왕을 자네에게 맡기겠네.")
+wants = PackedStringArray("whale_sleepy", "crab_shell", "octo_princess")
+rewards = PackedInt32Array(5, 15, 45)
+gift = &"dragon_king"
+fav = &"octo_princess"
+look = &"captain"
+look_color = Color(0.157, 0.188, 0.282, 1)

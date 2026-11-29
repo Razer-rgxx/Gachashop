@@ -291,6 +291,7 @@ func open_stock() -> void:
 		for id in rules.showcase:
 			var b := button("★ " + (rules.prizes[id] as PrizeData).display_name)
 			b.custom_minimum_size.y = 28
+			_icon_on(b, rules.prizes[id])
 			var sid: StringName = id
 			b.pressed.connect(func() -> void:
 				rules.from_showcase(sid)
@@ -322,6 +323,7 @@ func open_stock() -> void:
 			var b := button(("★ " if p.treasure else "") + p.display_name + (" ×%d" % n if n > 1 else ""))
 			b.custom_minimum_size.y = 30
 			b.add_theme_color_override("font_color", rules.data.grade_colors[p.grade])
+			_icon_on(b, p)
 			var pid: StringName = id
 			var s: int = side
 			b.pressed.connect(func() -> void:
@@ -436,6 +438,7 @@ func open_store() -> void:
 	for p in list:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
+		row.add_child(PrizeArt.icon(p, 48))
 		var nm := label(p.display_name + ("" if rules.collected.has(p.id) else " (새것)"), 12, rules.data.grade_colors[p.grade])
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nm)
@@ -479,7 +482,14 @@ func open_auction() -> void:
 		auction_day = rules.day
 	var a: Auction = auction
 	var p: PrizeData = a.prize_data()
-	box.add_child(label(("★ " if p.treasure else "") + p.display_name, 24, rules.data.grade_colors[p.grade]))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	head.add_child(PrizeArt.icon(p, 72))
+	var hn := label(("★ " if p.treasure else "") + p.display_name, 24, rules.data.grade_colors[p.grade])
+	hn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(hn)
+	box.add_child(head)
 	box.add_child(label("%s · 어림값 %d원%s" % [rules.data.grade_names[p.grade], a.value, " · 경매에서만 나오는 가게의 보물" if p.auction_only else ""], 12, MUTED))
 	box.add_child(label("지금 %d원 · 가진 돈 %d원" % [a.current, rules.money], 12, GOLD))
 	for i in a.bidders.size():
@@ -548,6 +558,7 @@ func open_requests() -> void:
 		line.custom_minimum_size.x = 300
 		box.add_child(line)
 		var row := HBoxContainer.new()
+		row.add_child(PrizeArt.icon(p, 48))
 		var w := label("원하는 것: %s (창고 %d)" % [p.display_name, rules.owned.count(want)], 12, rules.data.grade_colors[p.grade])
 		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(w)
@@ -585,14 +596,13 @@ func open_collection() -> void:
 		box.add_child(label("%s  %d/%d%s" % [S.display_name, n, items.size(), "  완성!" if complete else ""], 12, GOLD if complete else TEXT))
 		box.add_child(label(("✓ " if complete else "모으면: ") + S.bonus_text, 12, Color8(120, 210, 120) if complete else MUTED))
 		var grid := GridContainer.new()
-		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 8)
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 4)
+		grid.add_theme_constant_override("v_separation", 2)
 		for id in items:
 			var p: PrizeData = rules.prizes[id]
 			var known: bool = rules.collected.has(id)
-			var l := label(p.display_name if known else "???", 12, rules.data.grade_colors[p.grade] if known else MUTED)
-			l.custom_minimum_size.x = 150
-			grid.add_child(l)
+			grid.add_child(_card(p, known, false))
 		box.add_child(grid)
 	var tre: Array = []
 	for id in rules.prizes:
@@ -604,9 +614,42 @@ func open_collection() -> void:
 		var p: PrizeData = rules.prizes[id]
 		var lost: bool = rules.lost_treasures.has(id)
 		var known: bool = rules.collected.has(id) or lost
-		box.add_child(label(("★ " + p.display_name if known else "???") + (" (잃음)" if lost else ""), 12, Color(0.95, 0.45, 0.35) if lost else (rules.data.grade_colors[5] if known else MUTED)))
+		var tr := HBoxContainer.new()
+		var ic := PrizeArt.icon(p, 48)
+		if not known or lost:
+			ic.modulate = Color(0, 0, 0, 0.55) if not known else Color(0.6, 0.35, 0.35, 0.7)
+		tr.add_child(ic)
+		var tl := label(("★ " + p.display_name if known else "???") + (" (잃음)" if lost else ""), 12, Color(0.95, 0.45, 0.35) if lost else (rules.data.grade_colors[5] if known else MUTED))
+		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.add_child(tl)
+		box.add_child(tr)
 	_open_shop_button(box)
 	_open(box, "장터" if rules.open else "밤 장터")
+
+
+## 버튼 앞에 인형 그림(24px 그대로라 픽셀이 안 뭉개진다).
+func _icon_on(b: Button, p: PrizeData) -> void:
+	b.icon = PrizeArt.tex(p)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+
+## 도감 칸: 그림과 이름. 모르는 것은 검은 그림자와 ???.
+func _card(p: PrizeData, known: bool, _lost: bool) -> Control:
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = 100
+	v.add_theme_constant_override("separation", 0)
+	var ic := PrizeArt.icon(p, 48)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if not known:
+		ic.modulate = Color(0, 0, 0, 0.55)
+	v.add_child(ic)
+	var l := label(p.display_name if known else "???", 12, rules.data.grade_colors[p.grade] if known else MUTED)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 100
+	v.add_child(l)
+	return v
 
 
 ## 꾸미기: 돈으로 가게 모습을 바꾼다(작은 보너스). 기계 색·벽지는 산 것 중 하나를 골라 쓴다.

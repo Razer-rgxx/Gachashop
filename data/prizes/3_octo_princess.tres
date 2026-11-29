@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"octo_princess"
+display_name = "인어공주 문어"
+grade = 3
+cost = 9
+treasure = false
+auction_only = false
+series = &"sea"
+shape = &"octo"
+ears = &"none"
+face = &"smile"
+acc = &"crown"
+main = Color(0.690, 0.439, 0.816, 1)
+sub = Color(0.973, 0.816, 0.314, 1)

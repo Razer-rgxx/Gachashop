@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "자칭 행운아"
-lines = PackedStringArray("난 운이 좋거든. 가라앉은 왕국 금화 하나 줘 봐.", "천년 잠든 호박, 내 행운의 부적이 될 거야.", "마지막이다. 달 조각. 이걸로 내 운을 시험하지.")
-thanks = PackedStringArray("봐, 운이 좋다니까!", "…좀 무섭게 생겼네.", "운이 다했군. 이건 진짜 행운의 물건이야, 가져.")
-wants = PackedStringArray("coin", "amber", "moon_shard")
-rewards = PackedInt32Array(60, 60, 40)
-gift = &"mermaid_comb"
+lines = PackedStringArray("건전지 강아지를 쥐고 돌리면 꼭 대박이 난다니까!", "번개 꼬리 비룡! 이번 달 행운의 상징이래요.", "황금룡을 얻으면 평생 운이 따른대요. 진짜로.")
+thanks = PackedStringArray("봐요, 운이 오잖아요!", "번쩍번쩍!", "이 행운을 나눠 드릴게요.")
+wants = PackedStringArray("dog_battery", "drake_bolt", "dragon_hoard")
+rewards = PackedInt32Array(5, 15, 90)
+gift = &"whale_galaxy"
+fav = &"drake_bolt"
+look = &"clover"
+look_color = Color(0.251, 0.690, 0.314, 1)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bunny_mail"
+display_name = "편지 나르는 토끼"
+grade = 2
+cost = 3
+treasure = false
+auction_only = false
+series = &"toys"
+shape = &"blob"
+ears = &"bunny"
+face = &"dot"
+acc = &"bag"
+main = Color(0.941, 0.925, 0.894, 1)
+sub = Color(0.376, 0.502, 0.753, 1)

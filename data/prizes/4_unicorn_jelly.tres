@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"unicorn_jelly"
+display_name = "무지개 젤리 유니콘"
+grade = 4
+cost = 25
+treasure = false
+auction_only = false
+series = &"dessert"
+shape = &"blob"
+ears = &"unicorn"
+face = &"star"
+acc = &"stripes"
+main = Color(0.973, 0.973, 1.000, 1)
+sub = Color(0.941, 0.502, 0.753, 1)

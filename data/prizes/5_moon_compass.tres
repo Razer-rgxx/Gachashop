@@ -5,8 +5,15 @@
 [resource]
 script = ExtResource("1")
 id = &"moon_compass"
-display_name = "달빛 나침반"
+display_name = "달빛 나침반 부엉이"
 grade = 5
 cost = 0
 treasure = true
 auction_only = true
+series = &""
+shape = &"bird"
+ears = &"horn"
+face = &"star"
+acc = &"compass"
+main = Color(0.345, 0.408, 0.627, 1)
+sub = Color(0.941, 0.878, 0.627, 1)

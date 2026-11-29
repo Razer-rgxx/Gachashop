@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"toad_lucky"
+display_name = "1+1 복두꺼비"
+grade = 4
+cost = 25
+treasure = false
+auction_only = false
+series = &"yokai"
+shape = &"blob"
+ears = &"frog"
+face = &"smile"
+acc = &"coin"
+main = Color(0.847, 0.659, 0.188, 1)
+sub = Color(0.753, 0.188, 0.188, 1)

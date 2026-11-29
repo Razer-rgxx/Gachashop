@@ -1,7 +1,7 @@
 class_name Customer2D
 extends Node2D
 ## 손님 한 명(픽셀 도형). 규칙의 Customer 상태를 따라 문 → 줄 자리 → 문으로 걷는다. position = 발.
-## 단골은 초록 목도리, 검사관은 검은 외투에 모자.
+## 하얀 몸에 검은 테두리(PersonArt). 단골은 장식(모자·리본 등)과 최애 인형 생각 풍선, 검사관은 검은 옷에 모자.
 ## 3일차: 글자 없이 몸으로 반응한다. 얼굴(입·눈썹)은 기대(hope)를 따라가고, 돌린 결과마다 몸짓이 하나 나온다:
 ## 꽝 = 어깨가 처지고 땀 한 방울, 괜찮음·귀함 = 작은 깡충, 진귀 이상 = 크게 뛰며 두 팔을 들고 반짝임.
 ## 떠날 때: 기분 좋으면 뽑은 것 중 가장 좋은 것을 머리 위로 들고 통통 걷고, 화나면 얼굴이 붉어져 발을 구르고 김이 난다.
@@ -12,12 +12,14 @@ var c: Customer
 var spot: Vector2 = ShopLayout.QUEUE[0]
 var face_x: float = ShopLayout.MACHINE.x   ## 돌릴 때 바라보는 기계의 x
 var speed: float = 70.0
-var prize_color: Color = Color(0, 0, 0, 0)   ## 들고 가는 경품 색(없으면 투명)
+var held: PrizeData = null   ## 들고 가는 인형(기분 좋게 떠날 때)
+var look: StringName = &""   ## 단골 장식
+var look_color: Color = Color.WHITE
+var fav: PrizeData = null    ## 단골의 최애 인형(생각 풍선)
+var _bubble_t: float = 0.0
+var _heart: bool = false
 var _walk: float = 0.0
 var _moving: bool = false
-var _coat: Color = Color8(120, 110, 96)
-var _hair: Color = Color8(50, 36, 28)
-var _skin: Color = Color8(236, 196, 160)
 var _hope_max: float = 10.0
 ## 지금 몸짓: "", "slump", "hop", "jump". _act_t는 남은 초.
 var _act: String = ""
@@ -33,18 +35,7 @@ func setup(customer: Customer, hope_start: float) -> void:
 	c = customer
 	_hope_max = hope_start
 	position = ShopLayout.DOOR
-	var r := RandomNumberGenerator.new()
-	r.seed = c.id * 7919
-	_coat = Color.from_hsv(r.randf(), 0.35, 0.6)
-	_hair = [Color8(40, 30, 24), Color8(90, 60, 30), Color8(150, 140, 130), Color8(20, 18, 20)][r.randi() % 4]
-	_skin = [Color8(236, 196, 160), Color8(210, 160, 120), Color8(170, 120, 90)][r.randi() % 3]
-	if c.kind == Customer.Kind.INSPECTOR:
-		_coat = Color8(24, 24, 28)
-	if c.vip:   # 유명인: 흰 정장
-		_coat = Color8(230, 226, 214)
-	if c.kind == Customer.Kind.THIEF:   # 좀도둑: 검은 후드
-		_coat = Color8(36, 34, 44)
-		_hair = Color8(36, 34, 44)
+	if c.kind == Customer.Kind.THIEF:
 		speed = 0.0   # shop이 정한다
 	_fx_rng.seed = c.id
 
@@ -62,10 +53,26 @@ func react(grade: int) -> void:
 		_act_t = 1.2
 
 
+## 단골: 장식과 최애 인형(들어올 때 잠깐 생각 풍선).
+func set_regular(look_id: StringName, col: Color, fav_prize: PrizeData) -> void:
+	look = look_id
+	look_color = col
+	fav = fav_prize
+	_bubble_t = 3.0
+
+
+## 최애 인형을 뽑았다: 하트 풍선과 큰 점프.
+func fav_won() -> void:
+	_heart = true
+	_bubble_t = 3.0
+	_act = "jump"
+	_act_t = 1.2
+
+
 ## 떠난다. mood: 1 기분 좋음, -1 화남.
-func leave(mood: int, best_color: Color) -> void:
-	if mood > 0 and best_color.a > 0.0:
-		prize_color = best_color
+func leave(mood: int, best: PrizeData) -> void:
+	if mood > 0 and best != null:
+		held = best
 	if mood < 0:
 		_stomp_t = 0.9
 
@@ -79,6 +86,7 @@ func _process(delta: float) -> void:
 		_act = ""
 	_stomp_t = maxf(0.0, _stomp_t - delta)
 	hold_t = maxf(0.0, hold_t - delta)
+	_bubble_t = maxf(0.0, _bubble_t - delta)
 	var want: Vector2 = spot
 	var leaving: bool = c.state == Customer.State.LEAVING or c.state == Customer.State.GONE
 	if leaving:
@@ -124,78 +132,66 @@ func _draw() -> void:
 		shake = 1.0 if int(_t * 20.0) % 2 == 0 else -1.0
 	var o := Vector2(shake, -lift)
 	var face: int = _face()
-	var happy_walk: bool = c.state == Customer.State.LEAVING and c.mood > 0 and _moving
-	if happy_walk:
+	var leaving: bool = c.state == Customer.State.LEAVING
+	if leaving and c.mood > 0 and _moving:
 		o.y -= roundf(absf(sin(_t * 12.0)) * 2.0)
 	var step: int = int(_walk) % 2 if _moving else 0
 	if _stomp_t > 0.0:
 		step = int(_t * 12.0) % 2
-	draw_rect(Rect2(-7, -2, 14, 4), Color(0, 0, 0, 0.3 if lift < 3 else 0.18))   # 그림자는 땅에 남는다
-	draw_rect(Rect2(Vector2(-5, -8 - step) + o, Vector2(4, 8 + step)), Color8(40, 36, 40))
-	draw_rect(Rect2(Vector2(1, -8 - (1 - step)) + o, Vector2(4, 8 + (1 - step))), Color8(40, 36, 40))
-	draw_rect(Rect2(Vector2(-7, -24 + sag) + o, Vector2(14, 17 - sag)), _coat)
-	draw_rect(Rect2(Vector2(-7, -24 + sag) + o, Vector2(14, 2)), _coat.darkened(0.25))
-	if c.kind == Customer.Kind.REGULAR:
-		draw_rect(Rect2(Vector2(-7, -24 + sag) + o, Vector2(14, 4)), Color8(70, 150, 90))
-	# 팔: 점프면 위로, 들고 가면 한 팔 위로
-	var arm := _coat.darkened(0.15)
+	var arms: StringName = &"down"
 	if _act == "jump":
-		draw_rect(Rect2(Vector2(-10, -32) + o, Vector2(3, 10)), arm)
-		draw_rect(Rect2(Vector2(7, -32) + o, Vector2(3, 10)), arm)
-	elif prize_color.a > 0.0 and c.state == Customer.State.LEAVING:
-		draw_rect(Rect2(Vector2(7, -34) + o, Vector2(3, 12)), arm)
-		draw_circle(Vector2(8, -38) + o, 4.0, prize_color)
-		draw_rect(Rect2(Vector2(7, -40) + o, Vector2(1, 1)), Color(1, 1, 1, 0.8))
+		arms = &"up"
+	elif held != null and leaving:
+		arms = &"hold"
+	var body: Color = PersonArt.WHITE
+	var head: Color = PersonArt.WHITE
+	if c.kind == Customer.Kind.THIEF:
+		body = Color8(44, 40, 54)
+		head = body
+	elif c.kind == Customer.Kind.INSPECTOR:
+		body = Color8(40, 40, 46)
+	if face == -1 and c.kind != Customer.Kind.THIEF:
+		head = SKIN_ANGRY.lightened(0.35)
+	PersonArt.draw(self, o, {"step": step, "sag": sag, "arms": arms, "body": body, "head": head}, lift)
+	var hy: float = PersonArt.HEAD_Y + sag
+	if c.kind == Customer.Kind.THIEF:   # 복면 사이로 눈만, 등에 자루
+		draw_rect(Rect2(o + Vector2(-4, hy - 2), Vector2(10, 4)), Color8(250, 246, 236))
+		draw_rect(Rect2(o + Vector2(-2, hy - 1), Vector2(1, 2)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(3, hy - 1), Vector2(1, 2)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(-13, -22), Vector2(7, 9)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(-12, -21), Vector2(5, 7)), Color8(150, 120, 80))
 	else:
-		draw_rect(Rect2(Vector2(-9, -22 + sag) + o, Vector2(2, 9)), arm)
-		draw_rect(Rect2(Vector2(7, -22 + sag) + o, Vector2(2, 9)), arm)
-	# 머리
-	var hy: float = -34.0 + sag
-	var skin: Color = SKIN_ANGRY if face == -1 else _skin
-	draw_rect(Rect2(Vector2(-5, hy) + o, Vector2(10, 10)), skin)
-	draw_rect(Rect2(Vector2(-5, hy - 1) + o, Vector2(10, 4)), _hair)
-	var eye := Color8(30, 24, 24)
-	match face:
-		-1:   # 화남: 찌푸린 눈썹, 꾹 다문 입
-			draw_rect(Rect2(Vector2(0, hy + 3) + o, Vector2(4, 1)), eye)
-			draw_rect(Rect2(Vector2(1, hy + 4) + o, Vector2(2, 2)), eye)
-			draw_rect(Rect2(Vector2(0, hy + 8) + o, Vector2(4, 1)), eye)
-		0:    # 실망: 처진 눈, 내려간 입
-			draw_rect(Rect2(Vector2(1, hy + 5) + o, Vector2(2, 1)), eye)
-			draw_rect(Rect2(Vector2(0, hy + 8) + o, Vector2(1, 1)), eye)
-			draw_rect(Rect2(Vector2(1, hy + 7) + o, Vector2(2, 1)), eye)
-			draw_rect(Rect2(Vector2(3, hy + 8) + o, Vector2(1, 1)), eye)
-		1:    # 보통
-			draw_rect(Rect2(Vector2(1, hy + 4) + o, Vector2(2, 2)), eye)
-			draw_rect(Rect2(Vector2(1, hy + 8) + o, Vector2(3, 1)), eye)
-		_:    # 기쁨: 웃는 눈, 올라간 입
-			draw_rect(Rect2(Vector2(1, hy + 4) + o, Vector2(2, 1)), eye)
-			draw_rect(Rect2(Vector2(0, hy + 7) + o, Vector2(1, 1)), eye)
-			draw_rect(Rect2(Vector2(1, hy + 8) + o, Vector2(2, 1)), eye)
-			draw_rect(Rect2(Vector2(3, hy + 7) + o, Vector2(1, 1)), eye)
-	if c.kind == Customer.Kind.THIEF:   # 눈만 보이는 복면, 살금살금
-		draw_rect(Rect2(Vector2(-5, hy) + o, Vector2(10, 10)), Color8(36, 34, 44))
-		draw_rect(Rect2(Vector2(0, hy + 4) + o, Vector2(4, 2)), Color8(236, 196, 160))
-		draw_rect(Rect2(Vector2(1, hy + 4) + o, Vector2(1, 1)), Color8(20, 16, 16))
-		draw_rect(Rect2(Vector2(-6, -22) + o, Vector2(6, 8)), Color8(110, 90, 60))   # 자루
-	if c.vip:   # 검은 선글라스와 금빛 모자
-		draw_rect(Rect2(Vector2(-1, hy + 3) + o, Vector2(6, 2)), Color8(16, 16, 18))
-		draw_rect(Rect2(Vector2(-6, hy - 3) + o, Vector2(12, 3)), Color8(222, 176, 82))
-		draw_rect(Rect2(Vector2(-4, hy - 8) + o, Vector2(8, 5)), Color8(222, 176, 82))
-	if c.kind == Customer.Kind.INSPECTOR:
-		draw_rect(Rect2(Vector2(-7, hy - 4) + o, Vector2(14, 3)), Color8(16, 16, 18))
-		draw_rect(Rect2(Vector2(-5, hy - 10) + o, Vector2(10, 7)), Color8(16, 16, 18))
-		draw_rect(Rect2(Vector2(4, -20) + o, Vector2(4, 6)), Color8(220, 220, 210))
+		PersonArt.face(self, o, face, sag)
+	if c.kind == Customer.Kind.INSPECTOR:   # 검은 모자, 하얀 서류
+		draw_rect(Rect2(o + Vector2(-9, hy - 7), Vector2(18, 3)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(-6, hy - 13), Vector2(12, 7)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(6, -19), Vector2(6, 8)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(7, -18), Vector2(4, 6)), Color8(236, 236, 226))
+	if c.vip:   # 선글라스와 금빛 모자
+		draw_rect(Rect2(o + Vector2(-4, hy - 1), Vector2(10, 3)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(-9, hy - 7), Vector2(18, 3)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(-8, hy - 6), Vector2(16, 1)), Color8(222, 176, 82))
+		draw_rect(Rect2(o + Vector2(-6, hy - 13), Vector2(12, 7)), PersonArt.K)
+		draw_rect(Rect2(o + Vector2(-5, hy - 12), Vector2(10, 5)), Color8(222, 176, 82))
+	if look != &"":
+		PersonArt.deco(self, o, look, look_color, sag)
+	if held != null and leaving:   # 뽑은 인형을 머리 위로
+		PrizeArt.draw(self, held, o + Vector2(8, -46 + sag), 1)
 	# 덧붙는 것: 땀(실망), 김(화남), 반짝임(대박)
 	if _act == "slump":
 		var k: float = 1.0 - _act_t / 0.7
-		draw_rect(Rect2(Vector2(-7, hy + 1 + k * 6.0) + o, Vector2(2, 3)), Color(0.6, 0.8, 1.0, 1.0 - k))
+		draw_rect(Rect2(o + Vector2(-9, hy - 3 + k * 6.0), Vector2(2, 3)), Color(0.6, 0.8, 1.0, 1.0 - k))
 	if face == -1:
 		for i in 2:
 			var ph: float = fmod(_t * 1.6 + i * 0.5, 1.0)
-			draw_rect(Rect2(Vector2(-4 + i * 6, hy - 4 - ph * 8.0) + o, Vector2(2, 2)), Color(1, 1, 1, 0.6 * (1.0 - ph)))
+			draw_rect(Rect2(o + Vector2(-4 + i * 6, hy - 9 - ph * 8.0), Vector2(2, 2)), Color(1, 1, 1, 0.6 * (1.0 - ph)))
 	if _act == "jump":
 		for i in 4:
 			var a: float = _t * 4.0 + i * PI / 2.0
-			var p := Vector2(cos(a), sin(a)) * 14.0 + Vector2(0, -26) + o
+			var p := Vector2(cos(a), sin(a)) * 16.0 + Vector2(0, -24) + o
 			draw_rect(Rect2(p.round(), Vector2(2, 2)), Color(1.0, 0.9, 0.55, 0.9))
+	# 생각 풍선(단골의 최애 인형). 화면이 뒤집혀도 풍선은 바로 보이게 되돌려 그린다.
+	if fav != null and _bubble_t > 0.0:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(scale.x, 1.0))
+		PersonArt.bubble(self, Vector2(o.x * scale.x, o.y), fav, clampf(_bubble_t / 0.4, 0.0, 1.0), _heart)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

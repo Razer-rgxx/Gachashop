@@ -20,8 +20,8 @@ func _draw() -> void:
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color8(222, 176, 82))
 	for i in rules.showcase.size():
 		var p: PrizeData = rules.prizes[rules.showcase[i]]
-		var c: Vector2 = r.position + Vector2(14 + i * 24, 14)
-		var col: Color = rules.data.grade_colors[p.grade].lightened(0.2 + 0.2 * sin(_t * 2.5 + i))
-		draw_circle(c, 6.0, col)
-		draw_rect(Rect2(c + Vector2(-2, -4), Vector2(2, 2)), Color(1, 1, 1, 0.7))
+		var c: Vector2 = r.position + Vector2(14 + i * 26, 11)
+		var col: Color = rules.data.grade_colors[p.grade]
+		draw_rect(Rect2(c + Vector2(-10, -10), Vector2(20, 20)), Color(col, 0.12 + 0.08 * sin(_t * 2.5 + i)))
+		PrizeArt.draw(self, p, c, 1)
 	draw_rect(Rect2(r.position.x + 3, r.position.y + 3, 2, r.size.y - 16), Color(1, 1, 1, 0.25))

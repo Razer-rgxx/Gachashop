@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dragon_egg"
+display_name = "갓 깬 아기용"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"dragon"
+shape = &"dragon"
+ears = &"horn"
+face = &"dot"
+acc = &"egg"
+main = Color(0.502, 0.784, 0.376, 1)
+sub = Color(0.973, 0.957, 0.878, 1)

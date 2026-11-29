@@ -8,3 +8,6 @@ extends Resource
 @export var wants: PackedStringArray = []        ## 장마다 원하는 경품 id
 @export var rewards: PackedInt32Array = []       ## 장마다 주는 돈
 @export var gift: StringName = &""               ## 마지막 장을 끝내면 주는 경품
+@export var fav: StringName = &""                ## 좋아하는 인형(기계에 있으면 더 기대하고, 뽑으면 크게 기뻐한다)
+@export var look: StringName = &""               ## 단골 장식(화면만): beret·ribbon·tie·captain·headband·glasses·cap·clover
+@export var look_color: Color = Color(0.5, 0.3, 0.6)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bunny_moon"
+display_name = "떡 찧는 달토끼"
+grade = 2
+cost = 3
+treasure = false
+auction_only = false
+series = &"sky"
+shape = &"blob"
+ears = &"bunny"
+face = &"smile"
+acc = &"moon"
+main = Color(0.973, 0.957, 0.910, 1)
+sub = Color(0.941, 0.816, 0.376, 1)

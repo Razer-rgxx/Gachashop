@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chick_pudding"
+display_name = "푸딩 병아리"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"dessert"
+shape = &"bird"
+ears = &"none"
+face = &"dot"
+acc = &"egg"
+main = Color(0.973, 0.878, 0.376, 1)
+sub = Color(0.941, 0.627, 0.251, 1)

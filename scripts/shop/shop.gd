@@ -88,7 +88,12 @@ func _ready() -> void:
 		SaveGame.wipe()
 		get_tree().reload_current_scene())
 	rules.reputation_changed.connect(func(dv: float, why: StringName) -> void: hud.rep.pop(dv, why))
-	rules.regular_arrived.connect(func(c: Customer) -> void: _say("단골 %s이(가) 왔다" % c.regular_name, 2.5))
+	rules.regular_arrived.connect(_on_regular)
+	rules.fav_won.connect(func(c: Customer, id: StringName) -> void:
+		var v: Customer2D = _views.get(c.id)
+		if v:
+			v.fav_won()
+		_say("%s: 최애 인형 %s! 평판이 오른다" % [c.regular_name, (rules.prizes[id] as PrizeData).display_name], 3.0))
 	rules.customer_arrived.connect(_on_arrived)
 	rules.event_started.connect(func(e: EventData) -> void:
 		hud.event_label.text = ("· " + e.display_name) if e else ""
@@ -240,6 +245,17 @@ func _on_arrived(c: Customer) -> void:
 	sfx.play(&"door", -16.0)
 
 
+## 단골: 장식과 최애 인형 생각 풍선(이름은 customer_arrived 뒤에 붙는다).
+func _on_regular(c: Customer) -> void:
+	var v: Customer2D = _views.get(c.id)
+	if v:
+		var st: StoryData = rules.story_defs.get(c.regular_name)
+		var lk: Array = [st.look, st.look_color] if st and st.look != &"" else PersonArt.look_of(c.regular_name)
+		v.set_regular(lk[0], lk[1], rules.prizes.get(rules.fav_of(c.regular_name)))
+	var fp: PrizeData = rules.prizes.get(rules.fav_of(c.regular_name))
+	_say("단골 %s이(가) 왔다%s" % [c.regular_name, " · 최애: " + fp.display_name if fp else ""], 2.5)
+
+
 func _machine_of(c: Customer) -> Machine2D:
 	return machines[clampi(c.machine, 0, machines.size() - 1)] if not machines.is_empty() else null
 
@@ -276,7 +292,7 @@ func _on_jackpot(c: Customer, grade: int, id: StringName) -> void:
 	hud.band.hide_band()
 	hud.band.modulate.a = 0.0
 	create_tween().tween_property(bgm, "volume_db", BGM_DUCK_DB, 0.3)
-	_fx.play(grade, rules.data.grade_colors[grade], _views.get(c.id), p.treasure, _machine_of(c))
+	_fx.play(grade, rules.data.grade_colors[grade], _views.get(c.id), p.treasure, _machine_of(c), p)
 
 
 func _on_fx_done(grade: int, treasure: bool) -> void:
@@ -295,9 +311,11 @@ func _on_left(c: Customer, mood: int) -> void:
 	var v: Customer2D = _views.get(c.id)
 	if v == null:
 		return
-	var best := Color(0, 0, 0, 0)
-	if c.best > 0:
-		best = rules.data.grade_colors[c.best]
+	var best: PrizeData = null
+	for id in c.got:   # 뽑은 것 중 가장 좋은 인형
+		var p: PrizeData = rules.prizes.get(id)
+		if p and (best == null or p.grade > best.grade):
+			best = p
 	v.leave(mood, best)
 	if mood < 0:
 		sfx.play(&"stomp", -10.0)

@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "늘 지각하는 회사원"
-lines = PackedStringArray("시계가 늘 늦어서… 거꾸로 가는 시계라도 있으면.", "출근길에 들을 소리… 오르골 같은 거요.", "이름 없는 문의 열쇠라니, 회사 탈출구 같네요.")
-thanks = PackedStringArray("…왜인지 지각을 안 했어요.", "덕분에 출근길이 조용해졌어요.", "저 회사 그만뒀어요. 이건 감사의 표시예요.")
-wants = PackedStringArray("watch", "musicbox", "keyring")
-rewards = PackedInt32Array(25, 25, 30)
-gift = &"ghost_lantern"
+lines = PackedStringArray("책상에 둘 깡통이 하나… 부장님 몰래 보려고요.", "청소로봇 뽀득이요. 제 책상도 좀 치워 줬으면.", "증기기관 문어 나왔어요? 야근의 동반자예요.")
+thanks = PackedStringArray("오늘은 덜 피곤하겠어요.", "보기만 해도 책상이 깨끗해진 기분.", "이거 회사 경품으로 받은 건데, 사장님이 더 잘 쓰실 것 같아요.")
+wants = PackedStringArray("can_beep", "robot_clean", "octo_steam")
+rewards = PackedInt32Array(5, 15, 40)
+gift = &"mecha_bear"
+fav = &"robot_clean"
+look = &"tie"
+look_color = Color(0.220, 0.345, 0.659, 1)

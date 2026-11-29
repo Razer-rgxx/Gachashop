@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"whale_sleepy"
+display_name = "꾸벅 졸린 고래"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"sea"
+shape = &"fish"
+ears = &"none"
+face = &"sleepy"
+acc = &"none"
+main = Color(0.345, 0.565, 0.816, 1)
+sub = Color(0.816, 0.894, 0.957, 1)

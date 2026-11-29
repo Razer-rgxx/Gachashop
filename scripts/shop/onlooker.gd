@@ -5,9 +5,6 @@ extends Node2D
 var target: Vector2 = Vector2.ZERO
 var stay: float = 3.0
 var _t: float = 0.0
-var _coat: Color
-var _skin: Color
-var _hair: Color
 var _leaving: bool = false
 var _walk: float = 0.0
 
@@ -15,9 +12,6 @@ var _walk: float = 0.0
 func setup(seed_value: int, to: Vector2, secs: float) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_value
-	_coat = Color.from_hsv(r.randf(), 0.3, 0.5)
-	_skin = [Color8(236, 196, 160), Color8(210, 160, 120), Color8(170, 120, 90)][r.randi() % 3]
-	_hair = [Color8(40, 30, 24), Color8(90, 60, 30), Color8(150, 140, 130)][r.randi() % 3]
 	position = ShopLayout.DOOR + Vector2(r.randf_range(-20, 20), 0)
 	target = to
 	stay = secs
@@ -47,15 +41,5 @@ func _draw() -> void:
 	var arrived: bool = position.distance_to(target) <= 1.0 and not _leaving
 	var lift: float = roundf(absf(sin(_t * 9.0)) * 4.0) if arrived else 0.0
 	var o := Vector2(0, -lift)
-	var step: int = int(_walk) % 2
-	draw_rect(Rect2(-6, -2, 12, 3), Color(0, 0, 0, 0.25))
-	draw_rect(Rect2(Vector2(-4, -7 - step) + o, Vector2(3, 7 + step)), Color8(36, 32, 36))
-	draw_rect(Rect2(Vector2(1, -8 + step) + o, Vector2(3, 8 - step)), Color8(36, 32, 36))
-	draw_rect(Rect2(Vector2(-6, -21) + o, Vector2(12, 15)), _coat)
-	if arrived:   # 두 팔 들고 환호
-		draw_rect(Rect2(Vector2(-9, -28) + o, Vector2(2, 8)), _coat.darkened(0.2))
-		draw_rect(Rect2(Vector2(7, -28) + o, Vector2(2, 8)), _coat.darkened(0.2))
-	draw_rect(Rect2(Vector2(-4, -30) + o, Vector2(9, 9)), _skin)
-	draw_rect(Rect2(Vector2(-4, -31) + o, Vector2(9, 3)), _hair)
-	draw_rect(Rect2(Vector2(1, -27) + o, Vector2(2, 1)), Color8(30, 24, 24))
-	draw_rect(Rect2(Vector2(1, -24) + o, Vector2(3, 2)), Color8(120, 40, 40))   # 벌린 입
+	PersonArt.draw(self, o, {"step": int(_walk) % 2, "arms": &"up" if arrived else &"down", "glow": 0.6}, lift)
+	PersonArt.face(self, o, 2 if arrived else 1)

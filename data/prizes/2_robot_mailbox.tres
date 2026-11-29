@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"robot_mailbox"
+display_name = "우체통 로봇"
+grade = 2
+cost = 3
+treasure = false
+auction_only = false
+series = &"odd"
+shape = &"robot"
+ears = &"antenna"
+face = &"dot"
+acc = &"bag"
+main = Color(0.847, 0.282, 0.220, 1)
+sub = Color(0.941, 0.878, 0.627, 1)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dragon_king"
+display_name = "황금 비늘 용왕"
+grade = 4
+cost = 25
+treasure = false
+auction_only = false
+series = &"sea"
+shape = &"fish"
+ears = &"horn"
+face = &"angry"
+acc = &"crown"
+main = Color(0.910, 0.722, 0.251, 1)
+sub = Color(0.753, 0.251, 0.188, 1)

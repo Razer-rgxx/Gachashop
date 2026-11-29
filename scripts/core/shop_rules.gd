@@ -23,6 +23,7 @@ signal thief_struck(prize: StringName)
 ## 단골이 부탁했다 / 부탁을 들어줬다
 signal request_made(name: String, prize: StringName, line: String)
 signal request_done(name: String, line: String, gift: StringName)
+signal fav_won(c: Customer, prize: StringName)   ## 단골이 좋아하는 인형을 뽑았다
 ## 시리즈를 다 모았다
 signal series_completed(s: SeriesData)
 ## 손으로 하는 일: 캡슐 껍데기·동전이 떨어졌다, 좀도둑이 들어왔다·잡혔다, 사탕, 채우기
@@ -592,6 +593,8 @@ func _arrive() -> void:
 		var c := _new_customer(Customer.Kind.REGULAR)
 		c.regular_name = _regulars_today.pop_back()
 		c.hope += 4.0
+		if stock.has(fav_of(c.regular_name)):
+			c.hope += data.fav_hope
 		regular_arrived.emit(c)
 		_maybe_request(c.regular_name)
 		return
@@ -697,6 +700,10 @@ func _roll(c: Customer) -> void:
 	else:
 		c.hope += data.hope_gain[got]
 	rolled.emit(c, got, id)
+	if c.kind == Customer.Kind.REGULAR and id != &"" and id == fav_of(c.regular_name):
+		_rep(data.fav_rep, &"fav")
+		c.hope += 10.0
+		fav_won.emit(c, id)
 	if got > 0 and rng.randf() < data.trash_chance:   # 캡슐 껍데기를 바닥에 버린다
 		trash.append(_drop_id)
 		trash_dropped.emit(_drop_id, c)
@@ -781,6 +788,22 @@ func _new_regular_name() -> String:
 	return free[rng.randi() % free.size()]
 
 
+## 단골이 좋아하는 인형. 이야기가 있는 단골은 표대로, 아니면 이름으로 정한다(rng를 쓰지 않는다).
+func fav_of(name: String) -> StringName:
+	var st: StoryData = story_defs.get(name)
+	if st and st.fav != &"":
+		return st.fav
+	var pool: Array = []
+	for id in prizes:
+		var p: PrizeData = prizes[id]
+		if not p.treasure and p.grade <= 3:
+			pool.append(String(id))
+	if pool.is_empty():
+		return &""
+	pool.sort()
+	return StringName(pool[absi(name.hash()) % pool.size()])
+
+
 func _regulars_in_shop() -> Array[String]:
 	var out: Array[String] = []
 	for c in customers:
@@ -807,7 +830,15 @@ func to_dict() -> Dictionary:
 		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
 
 
-## 저장한 것을 읽는다. 표에 없는 경품 id는 버린다(옛 저장).
+## 2026-11-29 경품을 인형으로 다시 지으며 바뀐 id(옛 저장을 옮긴다).
+const OLD_IDS: Dictionary = {"bottle_letter": "whale_sleepy", "firefly_jar": "firefly_ghost", "marble": "bear_scruffy", "pinwheel": "frog_umbrella", "whistle": "hamster_star", "conch": "crab_shell", "keyring": "robot_mailbox", "mouse": "cat_night", "star_map": "bunny_moon", "tin_robot": "robot_clean", "top": "bunny_mail", "lighthouse_lamp": "octo_princess", "mermaid_comb": "whale_galaxy", "mirror": "kappa_night", "moon_shard": "owl_boss", "musicbox": "octo_steam", "watch": "dragon_choco", "amber": "cat_polaris", "coin": "dragon_king", "comet_feather": "unicorn_jelly", "ghost_lantern": "toad_lucky", "inkstone": "mecha_bear"}
+
+
+static func _mig(id: Variant) -> StringName:
+	return StringName(OLD_IDS.get(String(id), String(id)))
+
+
+## 저장한 것을 읽는다. 옛 경품 id는 새 인형으로 옮기고, 표에 없는 것은 버린다(옛 저장).
 func from_dict(d: Dictionary) -> void:
 	day = int(d.get("day", day))
 	_next_id = int(d.get("next_id", _next_id))
@@ -819,17 +850,17 @@ func from_dict(d: Dictionary) -> void:
 			upgrades[StringName(k)] = clampi(int(up[k]), 0, (upgrade_defs[StringName(k)] as UpgradeData).max_level())
 	showcase.clear()
 	for id in d.get("showcase", []):
-		if prizes.has(StringName(id)):
-			showcase.append(StringName(id))
+		if prizes.has(_mig(id)):
+			showcase.append(_mig(id))
 	flyer_next = bool(d.get("flyer_next", false))
 	collected.clear()
 	for id in d.get("collected", []):
-		if prizes.has(StringName(id)):
-			collected[StringName(id)] = true
+		if prizes.has(_mig(id)):
+			collected[_mig(id)] = true
 	store_today.clear()
 	for id in d.get("store", []):
-		if prizes.has(StringName(id)):
-			store_today.append(StringName(id))
+		if prizes.has(_mig(id)):
+			store_today.append(_mig(id))
 	story.clear()
 	var stv: Dictionary = d.get("story", {})
 	for k in stv:
@@ -837,8 +868,8 @@ func from_dict(d: Dictionary) -> void:
 	requests.clear()
 	var rq: Dictionary = d.get("requests", {})
 	for k in rq:
-		if prizes.has(StringName(rq[k])):
-			requests[String(k)] = StringName(rq[k])
+		if prizes.has(_mig(rq[k])):
+			requests[String(k)] = _mig(rq[k])
 	decor.clear()
 	for id in d.get("decor", []):
 		if decor_defs.has(StringName(id)):
@@ -854,12 +885,12 @@ func from_dict(d: Dictionary) -> void:
 	price = clampi(int(d.get("price", price)), data.price_min, data.price_max)
 	stock.clear()
 	for id in d.get("stock", []):
-		if prizes.has(StringName(id)):
-			stock.append(StringName(id))
+		if prizes.has(_mig(id)):
+			stock.append(_mig(id))
 	owned.clear()
 	for id in d.get("owned", []):
-		if prizes.has(StringName(id)):
-			owned.append(StringName(id))
+		if prizes.has(_mig(id)):
+			owned.append(_mig(id))
 	var r: Array = d.get("rig", [])
 	for g in mini(r.size(), 6):
 		rig[g] = clampf(float(r[g]), data.rig_min, data.rig_max)
@@ -868,7 +899,7 @@ func from_dict(d: Dictionary) -> void:
 		regulars.append(String(n))
 	lost_treasures.clear()
 	for id in d.get("lost", []):
-		lost_treasures.append(StringName(id))
+		lost_treasures.append(_mig(id))
 	if d.has("seed"):
 		rng.seed = String(d.seed).to_int()
 		rng.state = String(d.get("state", str(rng.state))).to_int()

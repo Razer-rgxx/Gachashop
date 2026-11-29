@@ -14,6 +14,10 @@ var _rays: float = 0.0          ## 빛줄기 세기
 var _ray_angle: float = 0.0
 var _color: Color = Color.WHITE
 var _capsule: Vector2 = Vector2.INF
+var _doll: PrizeData = null          ## 캡슐에서 나온 인형(손님 머리 위로 떠오른다)
+var _doll_at: Vector2 = Vector2.ZERO
+var _doll_t: float = -1.0
+var _doll_layer: Node2D
 var _sparks: Array = []         ## [위치, 속도, 남은 초, 색]
 var _rng := RandomNumberGenerator.new()   # 꾸밈용
 var _busy: bool = false
@@ -34,7 +38,7 @@ func busy() -> bool:
 var _mach_at: Vector2 = ShopLayout.MACHINE
 
 
-func play(grade: int, color: Color, winner: Node2D, treasure: bool, mach: Machine2D = null) -> void:
+func play(grade: int, color: Color, winner: Node2D, treasure: bool, mach: Machine2D = null, prize: PrizeData = null) -> void:
 	if mach:
 		machine = mach
 	_mach_at = machine.position
@@ -72,6 +76,9 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool, mach: Machin
 			_spark(_capsule, Vector2(_rng.randf_range(-20, 20), _rng.randf_range(-10, 30)), 0.5)
 		await get_tree().process_frame
 	_capsule = Vector2.INF
+	_doll = prize
+	_doll_at = to + Vector2(0, -56)
+	_doll_t = 0.0
 	# pixelfx 효과(2026-11-29): 닿는 순간 빛이 모이고, 기계 위로 불꽃놀이, 당첨 손님에게 등급 색 빛기둥
 	FxSprite.play(self, "collect-burst", to + Vector2(0, -4))
 	if sfx:
@@ -116,6 +123,7 @@ func play(grade: int, color: Color, winner: Node2D, treasure: bool, mach: Machin
 		await tl.finished
 		await get_tree().create_timer(0.6).timeout
 	# 끝: 밝아진다
+	_doll_t = -1.0
 	var te := create_tween().set_parallel()
 	te.tween_property(self, "_dark", 0.0, 0.5)
 	te.tween_property(self, "_rays", 0.0, 0.4)
@@ -141,7 +149,30 @@ func _process(delta: float) -> void:
 		s[1] = (s[1] as Vector2) + Vector2(0, 60.0 * delta)
 		s[0] = (s[0] as Vector2) + (s[1] as Vector2) * delta
 	_sparks = _sparks.filter(func(s: Array) -> bool: return s[2] > 0.0)
+	if _doll_t >= 0.0:
+		_doll_t += delta
+	if _doll_layer == null:
+		_doll_layer = Node2D.new()
+		_doll_layer.z_index = 20
+		add_child(_doll_layer)
+		_doll_layer.draw.connect(_draw_doll)
+	else:
+		move_child(_doll_layer, -1)
+	_doll_layer.queue_redraw()
 	queue_redraw()
+
+
+## 인형은 빛기둥·꽃가루(자식 스프라이트) 위에 보이게 맨 위 층에 그린다.
+func _draw_doll() -> void:
+	if _doll == null or _doll_t < 0.0:
+		return
+	var up: float = minf(_doll_t / 0.25, 1.0)
+	var bob: float = sin(_doll_t * 4.0) * 2.0
+	var c: Vector2 = (_doll_at + Vector2(0, (1.0 - up) * 30.0 + bob)).round()
+	_doll_layer.draw_rect(Rect2(c - Vector2(27, 27), Vector2(54, 54)), Color(PersonArt.K, 0.55 * up))
+	_doll_layer.draw_rect(Rect2(c - Vector2(26, 26), Vector2(52, 52)), Color(_color.darkened(0.5), 0.8 * up))
+	_doll_layer.draw_rect(Rect2(c - Vector2(26, 26), Vector2(52, 2)), Color(_color, up))
+	PrizeArt.draw(_doll_layer, _doll, c, 2, Color(1, 1, 1, up))
 
 
 func _draw() -> void:

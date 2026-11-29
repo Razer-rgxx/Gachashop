@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cat_night"
+display_name = "야밤 산책 고양이"
+grade = 2
+cost = 3
+treasure = false
+auction_only = false
+series = &"toys"
+shape = &"blob"
+ears = &"cat"
+face = &"sleepy"
+acc = &"scarf"
+main = Color(0.314, 0.314, 0.392, 1)
+sub = Color(0.878, 0.376, 0.282, 1)

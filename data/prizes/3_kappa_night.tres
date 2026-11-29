@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"kappa_night"
+display_name = "야간 알바 갓파"
+grade = 3
+cost = 9
+treasure = false
+auction_only = false
+series = &"yokai"
+shape = &"blob"
+ears = &"frog"
+face = &"sleepy"
+acc = &"plate"
+main = Color(0.376, 0.690, 0.439, 1)
+sub = Color(0.941, 0.941, 0.878, 1)

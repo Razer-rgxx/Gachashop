@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"octo_steam"
+display_name = "증기기관 문어"
+grade = 3
+cost = 9
+treasure = false
+auction_only = false
+series = &"odd"
+shape = &"octo"
+ears = &"none"
+face = &"dot"
+acc = &"glasses"
+main = Color(0.753, 0.502, 0.282, 1)
+sub = Color(0.910, 0.753, 0.376, 1)

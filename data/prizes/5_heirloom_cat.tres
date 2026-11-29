@@ -5,7 +5,15 @@
 [resource]
 script = ExtResource("1")
 id = &"heirloom_cat"
-display_name = "가게 지킴이 복고양이"
+display_name = "할머니의 복고양이"
 grade = 5
 cost = 0
 treasure = true
+auction_only = false
+series = &""
+shape = &"blob"
+ears = &"cat"
+face = &"smile"
+acc = &"coin"
+main = Color(0.973, 0.957, 0.925, 1)
+sub = Color(0.847, 0.659, 0.188, 1)

@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "골목 끝 김 영감"
-lines = PackedStringArray("손주 녀석이 구슬을 좋아하는데… 별똥 구슬 하나 구할 수 있나?", "손주가 이번엔 팽이를 갖고 싶대. 멈추지 않는다는 그거 말이야.", "내 젊을 적 바다 냄새가 그립구먼. 소라 하나만 구해 주게.")
-thanks = PackedStringArray("허허, 손주가 좋아하겠어.", "녀석이 하루 종일 돌리고 있다네.", "…파도 소리가 나는군. 고맙네, 이건 내가 아끼던 걸세.")
-wants = PackedStringArray("marble", "top", "conch")
+lines = PackedStringArray("손주 녀석이 곰돌이를 잃어버렸다지 뭔가. 꼬질꼬질한 놈으로 하나 구해 주게.", "이번엔 밤마다 산책하는 고양이 인형을 갖고 싶대.", "자기 전에 은하수 고래를 보면 잠이 잘 온다더군.")
+thanks = PackedStringArray("허허, 손주가 껴안고 안 놓는다네.", "녀석이 고양이랑 산책 놀이를 한다네.", "…고맙네. 이건 내가 아끼던 걸세.")
+wants = PackedStringArray("bear_scruffy", "cat_night", "whale_galaxy")
 rewards = PackedInt32Array(6, 15, 40)
-gift = &"inkstone"
+gift = &"raccoon_boss"
+fav = &"cat_night"
+look = &"beret"
+look_color = Color(0.478, 0.290, 0.549, 1)

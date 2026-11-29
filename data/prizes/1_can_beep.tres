@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"can_beep"
+display_name = "삑삑 깡통이"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"odd"
+shape = &"robot"
+ears = &"antenna"
+face = &"x"
+acc = &"none"
+main = Color(0.627, 0.643, 0.659, 1)
+sub = Color(0.878, 0.314, 0.314, 1)

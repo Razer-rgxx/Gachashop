@@ -5,7 +5,15 @@
 [resource]
 script = ExtResource("1")
 id = &"heirloom_pen"
-display_name = "아버지의 마지막 만년필"
+display_name = "초판 1호 곰인형"
 grade = 5
 cost = 0
 treasure = true
+auction_only = false
+series = &""
+shape = &"blob"
+ears = &"round"
+face = &"sleepy"
+acc = &"halo"
+main = Color(0.784, 0.659, 0.471, 1)
+sub = Color(0.502, 0.376, 0.282, 1)

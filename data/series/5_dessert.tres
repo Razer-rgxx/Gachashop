@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SeriesData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/series_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dessert"
+display_name = "꿈나라 디저트"
+bonus = &"arrive"
+value = 0.06
+bonus_text = "손님이 6% 더 온다"
+order = 5

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"penguin_comet"
+display_name = "혜성 타는 펭귄"
+grade = 2
+cost = 3
+treasure = false
+auction_only = false
+series = &"sky"
+shape = &"bird"
+ears = &"none"
+face = &"dot"
+acc = &"glasses"
+main = Color(0.188, 0.220, 0.282, 1)
+sub = Color(0.941, 0.941, 0.941, 1)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dragon_hoard"
+display_name = "보물 지킴이 황금룡"
+grade = 4
+cost = 25
+treasure = false
+auction_only = false
+series = &"dragon"
+shape = &"dragon"
+ears = &"horn"
+face = &"angry"
+acc = &"hoard"
+main = Color(0.941, 0.753, 0.251, 1)
+sub = Color(0.784, 0.251, 0.188, 1)

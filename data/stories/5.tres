@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "수집가 박 씨"
-lines = PackedStringArray("양철 로봇. 그 시리즈를 모으고 있소.", "별자리 지도, 찾던 판본이오.", "혜성 꼬리 깃털… 이것만 있으면 완성이오.")
-thanks = PackedStringArray("흠, 상태가 좋군.", "바로 이 판이오!", "완성이오! 내 수집품 하나를 드리지.")
-wants = PackedStringArray("tin_robot", "star_map", "comet_feather")
-rewards = PackedInt32Array(12, 14, 80)
-gift = &"lighthouse_lamp"
+lines = PackedStringArray("혜성 타는 펭귄, 그거 초판 색이 따로 있다던데.", "눈 셋 아귀. 도감에 그것만 비었습니다.", "구름 타는 청룡… 이것만 있으면 시리즈 완성입니다.")
+thanks = PackedStringArray("흠, 상태 좋군요.", "드디어!", "제 소장품 하나 드리죠. 진짜 수집가는 나눌 줄도 알아야죠.")
+wants = PackedStringArray("penguin_comet", "angler_lamp", "dragon_cloud")
+rewards = PackedInt32Array(12, 15, 45)
+gift = &"cat_polaris"
+fav = &"dragon_cloud"
+look = &"glasses"
+look_color = Color(0.125, 0.125, 0.125, 1)

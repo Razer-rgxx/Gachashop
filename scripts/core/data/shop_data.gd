@@ -19,8 +19,8 @@ extends Resource
 @export var price_max: int = 10
 @export var start_price: int = 3
 ## 첫날 기계에 든 경품과 창고의 경품(id).
-@export var start_stock: PackedStringArray = ["marble", "marble", "marble", "pinwheel", "pinwheel", "pinwheel", "whistle", "whistle", "top", "top", "keyring", "mouse", "watch", "heirloom_pen"]
-@export var start_owned: PackedStringArray = ["marble", "marble", "marble", "marble", "pinwheel", "pinwheel", "pinwheel", "whistle", "whistle", "top", "mouse", "heirloom_ring", "heirloom_cat"]
+@export var start_stock: PackedStringArray = ["bear_scruffy", "bear_scruffy", "bear_scruffy", "frog_umbrella", "frog_umbrella", "frog_umbrella", "hamster_star", "hamster_star", "bunny_mail", "bunny_mail", "robot_mailbox", "cat_night", "dragon_choco", "heirloom_pen"]
+@export var start_owned: PackedStringArray = ["bear_scruffy", "bear_scruffy", "bear_scruffy", "bear_scruffy", "frog_umbrella", "frog_umbrella", "frog_umbrella", "hamster_star", "hamster_star", "bunny_mail", "cat_night", "heirloom_ring", "heirloom_cat"]
 
 @export_group("손님")
 @export var arrive_base: float = 0.11          ## 초당 손님(평판 50, 끌림 1, 값 3일 때)
@@ -75,4 +75,6 @@ extends Resource
 @export_group("단골")
 @export var regular_chance: float = 0.35       ## 기분 좋게 떠난 손님이 단골이 될 확률
 @export var regular_bonus: float = 1.5         ## 단골이 진귀 이상을 뽑으면 평판 배수
+@export var fav_hope: float = 4.0              ## 단골이 좋아하는 인형이 기계에 있으면 들어올 때 기대 +
+@export var fav_rep: float = 3.0               ## 단골이 좋아하는 인형을 뽑으면 평판 +(그리고 기분 좋게 떠난다)
 @export var regular_names: PackedStringArray = ["골목 끝 김 영감", "꼬마 민지", "늘 지각하는 회사원", "은퇴한 선장", "세탁소 아주머니", "수집가 박 씨", "밤 근무 간호사", "자칭 행운아"]

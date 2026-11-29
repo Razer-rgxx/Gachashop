@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"firefly_ghost"
+display_name = "반딧불 꼬마유령"
+grade = 1
+cost = 1
+treasure = false
+auction_only = false
+series = &"sky"
+shape = &"ghost"
+ears = &"none"
+face = &"dot"
+acc = &"lamp"
+main = Color(0.957, 0.957, 0.973, 1)
+sub = Color(0.784, 0.941, 0.439, 1)

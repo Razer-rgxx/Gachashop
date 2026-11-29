@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "밤 근무 간호사"
-lines = PackedStringArray("새벽에 켤 작은 불… 혼자 켜지는 등이 있다던데.", "고양이 부르는 피리요. 병원 뒤 고양이들이 보고 싶어서.", "잠든 아이의 오르골. 소아 병동에 두고 싶어요.")
-thanks = PackedStringArray("새벽이 덜 무서워졌어요.", "고양이들이 다 모였어요!", "아이들이 잘 자요. 이건 병동 아이들이 만든 거예요.")
-wants = PackedStringArray("ghost_lantern", "whistle", "musicbox")
-rewards = PackedInt32Array(60, 6, 35)
-gift = &"star_map"
+lines = PackedStringArray("야간 근무 때 반딧불 유령이 있으면 덜 무서울 것 같아서요.", "푸딩 병아리… 당 떨어질 때 보면 힘이 나요.", "야간 알바 갓파요. 동지 같아서.")
+thanks = PackedStringArray("오늘 밤은 무섭지 않겠네요.", "귀여워서 웃음이 나요.", "고마워요. 이건 병원 아이들이 만들어 준 건데, 사장님께 드릴게요.")
+wants = PackedStringArray("firefly_ghost", "chick_pudding", "kappa_night")
+rewards = PackedInt32Array(5, 6, 40)
+gift = &"owl_boss"
+fav = &"firefly_ghost"
+look = &"cap"
+look_color = Color(0.376, 0.690, 0.784, 1)

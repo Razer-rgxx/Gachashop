@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"sea"
-display_name = "바다 이야기"
+display_name = "심해 수족관"
 bonus = &"arrive"
 value = 0.08
 bonus_text = "손님이 8% 더 온다"

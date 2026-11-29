@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrizeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/data/prize_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bear_cake"
+display_name = "딸기 케이크 곰"
+grade = 2
+cost = 3
+treasure = false
+auction_only = false
+series = &"dessert"
+shape = &"blob"
+ears = &"round"
+face = &"smile"
+acc = &"berry"
+main = Color(0.973, 0.816, 0.847, 1)
+sub = Color(0.878, 0.220, 0.282, 1)

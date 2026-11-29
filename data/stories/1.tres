@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 regular = "꼬마 민지"
-lines = PackedStringArray("저기요… 태엽 쥐 있어요? 밤에 달린대요!", "반딧불이 든 병! 불 끄고 보고 싶어요!", "달 조각 진짜 있어요? 엄마한테 보여 줄래요.")
-thanks = PackedStringArray("와아! 진짜 달려요!", "방이 별밭 같아요!", "아저씨 최고예요! 이거 제 보물인데 줄게요.")
-wants = PackedStringArray("mouse", "firefly_jar", "moon_shard")
-rewards = PackedInt32Array(8, 8, 45)
-gift = &"comet_feather"
+lines = PackedStringArray("아저씨! 별똥 햄찌 있어요? 반 애들 다 있단 말이에요.", "마카롱 말랑이요! 말랑말랑한 거!", "떡 찧는 달토끼… 엄마가 생일 선물로 사 준댔어요.")
+thanks = PackedStringArray("와아! 내일 학교에 가져갈래요!", "말랑해! 최고!", "아저씨 이거 받아요. 제일 아끼는 건데 나눠 줄게요.")
+wants = PackedStringArray("hamster_star", "slime_macaron", "bunny_moon")
+rewards = PackedInt32Array(5, 6, 20)
+gift = &"unicorn_jelly"
+fav = &"bunny_moon"
+look = &"ribbon"
+look_color = Color(0.941, 0.376, 0.565, 1)
