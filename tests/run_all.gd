@@ -42,6 +42,7 @@ func _init() -> void:
 	_favs()
 	_hands2()
 	_heroes()
+	_rig2()
 	_hands()
 	_decor()
 	print("통과 %d, 실패 %d" % [_pass, _fail])
@@ -769,3 +770,62 @@ func _heroes() -> void:
 	var b := d.new_rules(44)
 	b.from_dict(dd)
 	check(b.heroes.size() == 1 and b.heroes[0].pet == &"owl_boss" and b.mats.size() == r.mats.size(), "알바·펫·재료는 저장된다")
+
+
+func _rig2() -> void:
+	# 표지판 속이기
+	var r := d.new_rules(51)
+	r.start_day()
+	var a0: float = r.arrive_rate()
+	var s0: float = r._stinginess()
+	var odds0: int = r.shown_odds(4)
+	r.set_sign_boost(1.0)
+	check(r.shown_odds(4) < odds0 and r.arrive_rate() > a0, "표지판을 부풀리면 좋게 적히고 손님이 는다")
+	check(r._stinginess() > s0 and r.rigged(), "부풀린 표지판은 속은 느낌이 커지고 검사관에게 걸린다")
+	r.set_sign_boost(0.0)
+	check(not r.rigged(), "정직하게 돌리면 안 걸린다")
+	# 모형 경품
+	r.money = 100
+	r.stock.clear()
+	r.stock.append(&"bear_scruffy")
+	var tg0: int = r.top_grade()
+	check(not r.buy_decoy(&"unicorn_jelly") or r.collected.has(&"unicorn_jelly"), "도감에 없는 것은 모형을 못 만든다")
+	r.collected[&"heirloom_cat"] = true
+	var m0: int = r.money
+	check(r.buy_decoy(&"heirloom_cat") and r.money == m0 - r.data.decoy_treasure_cost, "보물 모형을 산다")
+	check(r.top_grade() == 5 and tg0 < 5 and r.rigged(), "모형도 손님을 끈다(그리고 검사관에게 걸린다)")
+	for g in 6:
+		r.rig[g] = r.data.rig_max
+	r.data = r.data.duplicate()
+	r.data.sign_odds = PackedInt32Array([0, 100000, 100000, 100000, 100000, 1])
+	var got: StringName = r._take_prize(r.roll_grade())
+	check(got != &"heirloom_cat" and r.decoys == [&"heirloom_cat"], "모형은 절대 안 나온다")
+	check(r.remove_decoy(&"heirloom_cat") and r.decoys.is_empty(), "모형을 뺀다")
+	# 인형별 확률
+	var w := d.new_rules(52)
+	w.stock.clear()
+	w.stock.append_array([&"cat_night", &"bunny_mail"])
+	w.set_weight(&"cat_night", 0.0)
+	var picks: Dictionary = {}
+	for i in 30:
+		var id: StringName = w._weighted([&"cat_night", &"bunny_mail"])
+		picks[id] = true
+	check(picks.keys() == [&"bunny_mail"], "무게 0인 인형은 안 나온다")
+	w.set_weight(&"bunny_mail", 0.0)
+	w.stock.append(&"bear_scruffy")
+	check(w._take_prize(2) == &"bear_scruffy", "그 등급이 모두 무게 0이면 한 등급 아래")
+	w.set_weight(&"cat_night", 3.0)
+	w.set_weight(&"bunny_mail", 1.0)
+	var n: int = 0
+	for i in 200:
+		n += 1 if w._weighted([&"cat_night", &"bunny_mail"]) == &"cat_night" else 0
+	check(n > 120, "무게가 크면 더 잘 나온다(%d/200)" % n)
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(r.to_dict()))
+	r.set_sign_boost(0.7)
+	r.collected[&"heirloom_cat"] = true
+	r.buy_decoy(&"heirloom_cat")
+	r.set_weight(&"cat_night", 2.0)
+	dd = JSON.parse_string(JSON.stringify(r.to_dict()))
+	var b := d.new_rules(53)
+	b.from_dict(dd)
+	check(is_equal_approx(b.sign_boost, 0.7) and b.decoys == [&"heirloom_cat"] and is_equal_approx(b.weight_of(&"cat_night"), 2.0), "표지판·모형·무게는 저장된다")

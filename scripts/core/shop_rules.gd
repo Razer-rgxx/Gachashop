@@ -90,7 +90,10 @@ var _vip_at: float = -1.0
 var inspector_at: float = -1.0       ## 오늘 검사관이 들어올 시각(없으면 -1)
 var stats: Dictionary = {}           ## 오늘: rolls, income, jackpots, angry, happy, lost
 
-var stage: int = 0                   ## 가게 넓히기 단계(0 = 골목 뽑기방)
+var stage: int = 0
+var sign_boost: float = 0.0          ## 표지판 부풀리기(0 = 정직)
+var decoys: Array[StringName] = []   ## 기계에 넣은 모형 경품(끌기만 하고 절대 안 나온다)
+var weights: Dictionary = {}         ## 경품 id → 같은 등급 안에서 나올 무게(없으면 1)                   ## 가게 넓히기 단계(0 = 골목 뽑기방)
 var material_defs: Dictionary = {}  ## id → MaterialData
 var dungeon_defs: Array = []         ## DungeonData(order 순)
 var recipe_defs: Array = []          ## RecipeData(order 순)
@@ -505,6 +508,53 @@ func new_auction() -> Auction:
 
 # ---------------------------------------------------------------- 확률
 
+## 표지판에 적힌 "1/N"(부풀리면 N이 작아진다).
+func shown_odds(g: int) -> int:
+	return maxi(1, roundi(float(data.sign_odds[g]) / (1.0 + sign_boost)))
+
+
+func set_sign_boost(v: float) -> void:
+	sign_boost = clampf(v, 0.0, data.sign_boost_max)
+
+
+## 모형 값.
+func decoy_cost(id: StringName) -> int:
+	var p: PrizeData = prizes.get(id)
+	if p == null:
+		return -1
+	return data.decoy_treasure_cost if p.treasure else maxi(1, roundi(float(p.cost) * data.decoy_cost_mult))
+
+
+## 모형 경품을 만들어 기계에 넣는다(도감에 있는 것만).
+func buy_decoy(id: StringName) -> bool:
+	var c: int = decoy_cost(id)
+	if c < 0 or not collected.has(id) or decoys.size() >= data.decoy_max or money < c:
+		return false
+	money -= c
+	decoys.append(id)
+	return true
+
+
+func remove_decoy(id: StringName) -> bool:
+	if not decoys.has(id):
+		return false
+	decoys.erase(id)
+	return true
+
+
+## 같은 등급 안에서 이 인형이 나올 무게(0이면 안 나온다).
+func set_weight(id: StringName, w: float) -> void:
+	w = clampf(w, 0.0, data.weight_max)
+	if is_equal_approx(w, 1.0):
+		weights.erase(id)
+	else:
+		weights[id] = w
+
+
+func weight_of(id: StringName) -> float:
+	return float(weights.get(id, 1.0))
+
+
 ## 표지판에 적힌 등급 확률(0~5, 합 1).
 func sign_chances() -> PackedFloat32Array:
 	return _chances(PackedFloat32Array([1, 1, 1, 1, 1, 1]))
@@ -529,7 +579,7 @@ func _chances(mult: PackedFloat32Array) -> PackedFloat32Array:
 ## 기계에 든 가장 좋은 등급(없으면 -1).
 func top_grade() -> int:
 	var best: int = -1
-	for id in stock:
+	for id in stock + decoys:   # 모형도 손님 눈에는 똑같이 보인다
 		best = maxi(best, (prizes[id] as PrizeData).grade)
 	return best
 
@@ -555,10 +605,32 @@ func _take_prize(g: int) -> StringName:
 			if (prizes[id] as PrizeData).grade == k:
 				pick.append(id)
 		if not pick.is_empty():
-			var id: StringName = pick[rng.randi() % pick.size()]
+			var id: StringName = _weighted(pick)
+			if id == &"":
+				continue   # 이 등급은 모두 무게 0: 한 등급 아래로
 			stock.erase(id)
 			return id
 	return &""
+
+
+## 같은 등급 안에서 고르기. 무게를 건드리지 않았으면 예전처럼 고르게(같은 rng 부름).
+func _weighted(pick: Array[StringName]) -> StringName:
+	var touched: bool = false
+	for id in pick:
+		touched = touched or weights.has(id)
+	if not touched:
+		return pick[rng.randi() % pick.size()]
+	var sum: float = 0.0
+	for id in pick:
+		sum += weight_of(id)
+	if sum <= 0.0:
+		return &""
+	var r: float = rng.randf() * sum
+	for id in pick:
+		r -= weight_of(id)
+		if r < 0.0:
+			return id
+	return pick[-1]
 
 
 # ---------------------------------------------------------------- 틱
@@ -609,7 +681,7 @@ func arrive_rate() -> float:
 		lure = maxf(lure, 1.0 + (data.lure_per_grade[5] - 1.0) * upgrade_value(&"showcase") / maxf(1.0, float(level(&"showcase"))))
 	var cheap: float = maxf(0.3, 1.0 + data.cheap_lure * _ev(&"cheap_mult", 1.0) * float(data.start_price - price))
 	var lamp: float = 1.0 + upgrade_value(&"lamp")
-	var flyer: float = data.flyer_boost if flyer_today else 1.0
+	var flyer: float = (data.flyer_boost if flyer_today else 1.0) * (1.0 + data.sign_lure * sign_boost)
 	var dirty: float = maxf(0.5, 1.0 - data.trash_penalty * float(trash.size()))
 	return data.arrive_base * rep_k * lure * cheap * lamp * flyer * _ev(&"arrive_mult", 1.0) * (1.0 + series_bonus(&"arrive") + decor_bonus(&"arrive")) * dirty * (1.0 + data.expand_arrive * stage)
 
@@ -783,7 +855,7 @@ func rigged() -> bool:
 	for g in range(2, 6):
 		if rig[g] < data.rig_tolerance:
 			return true
-	return false
+	return sign_boost > data.sign_tolerance or not decoys.is_empty()   # 표지판을 속였거나 모형을 넣었다
 
 
 ## 가게 안에 (떠나지 않은) 검사관이 있는가.
@@ -1040,7 +1112,7 @@ func _stinginess() -> float:
 	var s: float = 0.0
 	for g in range(2, 6):
 		s += maxf(0.0, 1.0 - rig[g])
-	return s / 4.0
+	return s / 4.0 + data.sign_cheat * sign_boost / maxf(0.01, data.sign_boost_max)   # 부풀린 표지판도 속은 느낌
 
 
 func _leave(c: Customer) -> void:
@@ -1141,7 +1213,7 @@ func _end_day() -> void:
 func to_dict() -> Dictionary:
 	return {"v": 1, "day": day, "money": money, "reputation": reputation, "stock": Array(stock).map(func(x): return String(x)),
 		"owned": Array(owned).map(func(x): return String(x)), "rig": Array(rig), "price": price, "regulars": Array(regulars),
-		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "stage": stage, "heroes": heroes.map(func(h): return {"name": h.name, "job": String(h.get("job", "hero")), "pet": String(h.pet), "dungeon": String(h.dungeon), "rolls": h.rolls}), "mats": _str_keys(mats), "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
+		"lost": lost_treasures.map(func(x): return String(x)), "next_id": _next_id, "drop_id": _drop_id, "upgrades": upgrades.duplicate(), "showcase": Array(showcase).map(func(x): return String(x)), "flyer_next": flyer_next, "collected": collected.keys().map(func(x): return String(x)), "store": Array(store_today).map(func(x): return String(x)), "story": story.duplicate(), "requests": _str_dict(requests), "event": String(event.id) if event else "", "decor": decor.keys().map(func(x): return String(x)), "skin": String(skin), "wall": String(wall), "stage": stage, "sign_boost": sign_boost, "decoys": Array(decoys).map(func(x): return String(x)), "weights": _str_keys(weights), "heroes": heroes.map(func(h): return {"name": h.name, "job": String(h.get("job", "hero")), "pet": String(h.pet), "dungeon": String(h.dungeon), "rolls": h.rolls}), "mats": _str_keys(mats), "seed": str(rng.seed), "state": str(rng.state)}   # 64비트라 글로(JSON 수는 깨진다)
 
 
 ## 2026-11-29 경품을 인형으로 다시 지으며 바뀐 id(옛 저장을 옮긴다).
@@ -1195,6 +1267,16 @@ func from_dict(d: Dictionary) -> void:
 		if String((e as EventData).id) == String(d.get("event", "")):
 			event = e
 	stage = clampi(int(d.get("stage", 0)), 0, data.expand_costs.size())
+	sign_boost = clampf(float(d.get("sign_boost", 0.0)), 0.0, data.sign_boost_max)
+	decoys.clear()
+	for id in d.get("decoys", []):
+		if prizes.has(_mig(id)):
+			decoys.append(_mig(id))
+	weights.clear()
+	var wv: Dictionary = d.get("weights", {})
+	for k in wv:
+		if prizes.has(_mig(k)):
+			weights[_mig(k)] = clampf(float(wv[k]), 0.0, data.weight_max)
 	heroes.clear()
 	for h in d.get("heroes", []):
 		var pet: StringName = _mig(h.get("pet", ""))
@@ -1245,7 +1327,7 @@ static func _str_dict(x: Dictionary) -> Dictionary:
 
 ## 결정성 확인용.
 func state_hash() -> int:
-	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today, String(event.id) if event else "", collected.size(), store_today, story, requests, trash, coins, decor, skin, stage, heroes, mats]
+	var parts: Array = [day, snappedf(clock, 0.001), money, snappedf(reputation, 0.001), stock, owned, rig, price, regulars, rng.state, upgrades, showcase, flyer_today, String(event.id) if event else "", collected.size(), store_today, story, requests, trash, coins, decor, skin, stage, heroes, mats, snappedf(sign_boost, 0.001), decoys, weights]
 	for c in customers:
 		parts.append([c.id, c.kind, c.state, snappedf(c.t, 0.001), c.budget, snappedf(c.hope, 0.001), c.rolls, c.best, c.machine])
 	return hash(var_to_str(parts))

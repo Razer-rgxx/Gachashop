@@ -296,7 +296,11 @@ func _close() -> void:
 
 
 ## 확률 창: 등급(귀함~가보)마다 실제 배수 막대. 표지판 확률과 실제 확률을 나란히 보인다.
+var _odds_refresh: Array = []
+
+
 func open_odds() -> void:
+	_odds_refresh.clear()
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	box.add_child(label("표지판에는 왼쪽 확률이 적혀 있다. 실제는 오른쪽.", 12, MUTED))
@@ -306,7 +310,8 @@ func open_odds() -> void:
 		var nm := label(rules.data.grade_names[g], 12, rules.data.grade_colors[g])
 		nm.custom_minimum_size.x = 48
 		top.add_child(nm)
-		top.add_child(label("표지판 1/%d" % rules.data.sign_odds[g], 12, MUTED))
+		var sign_l := label("", 12, MUTED)
+		top.add_child(sign_l)
 		var sp := Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(sp)
@@ -321,6 +326,8 @@ func open_odds() -> void:
 		sl.custom_minimum_size = Vector2(0, 24)
 		var grade: int = g
 		var show := func() -> void:
+			sign_l.text = "표지판 1/%d" % rules.shown_odds(grade)
+			sign_l.add_theme_color_override("font_color", MUTED if rules.sign_boost <= rules.data.sign_tolerance else Color(0.95, 0.6, 0.35))
 			var p: float = rules.real_chances()[grade]
 			real.text = "실제 " + ("없음" if p <= 0.0 else "1/%d" % roundi(1.0 / p))
 			real.add_theme_color_override("font_color", TEXT if rules.rig[grade] >= 0.95 else Color(0.95, 0.45, 0.35))
@@ -328,8 +335,10 @@ func open_odds() -> void:
 			rules.set_rig(grade, v)
 			show.call())
 		show.call()
+		_odds_refresh.append(show)
 		row.add_child(sl)
 		box.add_child(row)
+	_odds_more(box)
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 10)
 	var honest := button("정직하게")
@@ -337,6 +346,9 @@ func open_odds() -> void:
 	honest.pressed.connect(func() -> void:
 		for g in 6:
 			rules.set_rig(g, 1.0)
+		rules.set_sign_boost(0.0)
+		for id in rules.decoys.duplicate():
+			rules.remove_decoy(id)
 		open_odds())
 	btns.add_child(honest)
 	var close := button("닫기")
@@ -345,6 +357,114 @@ func open_odds() -> void:
 	btns.add_child(close)
 	box.add_child(btns)
 	_open(box, "확률")
+
+
+## 확률 창 아래쪽(2026-11-30): 표지판 속이기·모형 경품·인형별 확률. 셋 다 확률처럼 몰래 손대는 조작이다.
+func _odds_more(box: VBoxContainer) -> void:
+	var warn := Color(0.95, 0.6, 0.35)
+	# 1. 표지판 속이기
+	box.add_child(_wrap(label("표지판 속이기 · 확률을 실제보다 좋게 적는다. 손님이 더 오지만 속은 느낌이 커지고, 검사관에게 걸린다", 12, GOLD), 300))
+	var srow := HBoxContainer.new()
+	var sl := HSlider.new()
+	sl.min_value = 0.0
+	sl.max_value = rules.data.sign_boost_max
+	sl.step = 0.1
+	sl.value = rules.sign_boost
+	sl.custom_minimum_size = Vector2(0, 24)
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	srow.add_child(sl)
+	var sv := label("", 12)
+	sv.custom_minimum_size.x = 84
+	srow.add_child(sv)
+	var sshow := func() -> void:
+		sv.text = "정직" if rules.sign_boost <= 0.0 else "×%.1f 좋게" % (1.0 + rules.sign_boost)
+		sv.add_theme_color_override("font_color", TEXT if rules.sign_boost <= rules.data.sign_tolerance else warn)
+	sl.value_changed.connect(func(v: float) -> void:
+		rules.set_sign_boost(v)
+		sshow.call()
+		for f in _odds_refresh:
+			(f as Callable).call())
+	sshow.call()
+	box.add_child(srow)
+	# 2. 모형 경품
+	box.add_child(_wrap(label("모형 경품 %d/%d · 가짜 인형을 기계에 넣는다. 손님을 끌지만 절대 안 나온다. 검사관에게 걸린다" % [rules.decoys.size(), rules.data.decoy_max], 12, GOLD), 300))
+	if not rules.decoys.is_empty():
+		var have := HBoxContainer.new()
+		have.add_theme_constant_override("separation", 4)
+		for id in rules.decoys.duplicate():
+			var b := button("빼기")
+			_icon_on(b, rules.prizes[id])
+			b.custom_minimum_size = Vector2(0, 32)
+			var did: StringName = id
+			b.pressed.connect(func() -> void:
+				rules.remove_decoy(did)
+				open_odds())
+			have.add_child(b)
+		box.add_child(have)
+	var cand: Array = rules.prizes.values().filter(func(p: PrizeData) -> bool: return p.grade >= 3 and rules.collected.has(p.id))
+	cand.sort_custom(func(a: PrizeData, b: PrizeData) -> bool: return a.grade > b.grade or (a.grade == b.grade and String(a.id) < String(b.id)))
+	if cand.is_empty():
+		box.add_child(label("진귀 이상을 도감에 모으면 모형을 만들 수 있다", 12, MUTED))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	for p in cand.slice(0, 8):
+		var pd: PrizeData = p
+		var b := button("모형 %d원" % rules.decoy_cost(pd.id))
+		_icon_on(b, pd)
+		b.custom_minimum_size = Vector2(150, 32)
+		b.add_theme_color_override("font_color", rules.data.grade_colors[pd.grade])
+		b.disabled = rules.money < rules.decoy_cost(pd.id) or rules.decoys.size() >= rules.data.decoy_max
+		b.pressed.connect(func() -> void:
+			if rules.buy_decoy(pd.id):
+				open_odds())
+		grid.add_child(b)
+	box.add_child(grid)
+	# 3. 인형별 확률
+	box.add_child(_wrap(label("인형별 확률 · 같은 등급 안에서 무엇이 더 잘 나올지 정한다. 등급 확률은 그대로라 검사관은 모른다", 12, GOLD), 300))
+	var seen: Dictionary = {}
+	var ids: Array = []
+	for id in rules.stock:
+		if not seen.has(id) and (rules.prizes[id] as PrizeData).grade >= 2:
+			seen[id] = true
+			ids.append(id)
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool:
+		var ga: int = (rules.prizes[a] as PrizeData).grade
+		var gb: int = (rules.prizes[b] as PrizeData).grade
+		return ga > gb or (ga == gb and String(a) < String(b)))
+	if ids.is_empty():
+		box.add_child(label("기계에 귀함 이상 인형이 없다", 12, MUTED))
+	for id in ids:
+		var p: PrizeData = rules.prizes[id]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		row.add_child(PrizeArt.icon(p, 24))
+		var nm := label(p.display_name, 12, rules.data.grade_colors[p.grade])
+		nm.custom_minimum_size.x = 110
+		nm.clip_text = true
+		row.add_child(nm)
+		var ws := HSlider.new()
+		ws.min_value = 0.0
+		ws.max_value = rules.data.weight_max
+		ws.step = 0.25
+		ws.value = rules.weight_of(id)
+		ws.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ws.custom_minimum_size = Vector2(0, 24)
+		row.add_child(ws)
+		var wl := label("", 12)
+		wl.custom_minimum_size.x = 44
+		row.add_child(wl)
+		var pid: StringName = id
+		var wshow := func() -> void:
+			var w: float = rules.weight_of(pid)
+			wl.text = "안 나옴" if w <= 0.0 else "×%.2f" % w
+			wl.add_theme_color_override("font_color", warn if w <= 0.0 else TEXT)
+		ws.value_changed.connect(func(v: float) -> void:
+			rules.set_weight(pid, v)
+			wshow.call())
+		wshow.call()
+		box.add_child(row)
 
 
 ## 경품 창: 기계 안 / 창고. 누르면 옮긴다. 보물은 금빛.

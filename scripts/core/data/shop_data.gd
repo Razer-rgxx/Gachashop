@@ -70,6 +70,15 @@ extends Resource
 @export var inspector_fine: float = 0.4        ## 걸리면 가진 돈의 몫
 @export var inspector_rep: float = 30.0
 @export var rig_tolerance: float = 0.95        ## 이보다 낮은 rig(귀함 이상)가 있으면 걸린다
+## 확률 조작 2(2026-11-30 사용자: "확률 조작이랑 비슷한 것 더"): 표지판 속이기·모형 경품·인형별 확률
+@export var sign_boost_max: float = 2.0        ## 표지판에 적는 확률을 최대 (1 + 이 값)배 좋게
+@export var sign_lure: float = 0.25            ## 부풀린 만큼 손님 + (부풀리기 1이면 +25%)
+@export var sign_cheat: float = 0.5            ## 부풀린 만큼 손님이 느끼는 "속음"(꽝마다 기대 −, 화남)
+@export var sign_tolerance: float = 0.05       ## 이보다 부풀리면 검사관에게 걸린다
+@export var decoy_cost_mult: float = 0.3       ## 모형 값 = 인형 값 × 이 몫(최소 1원)
+@export var decoy_treasure_cost: int = 40      ## 보물 모형 값
+@export var decoy_max: int = 4
+@export var weight_max: float = 3.0            ## 인형별 확률(같은 등급 안에서 나올 무게) 최대
 
 @export_group("단골")
 @export var regular_chance: float = 0.35       ## 기분 좋게 떠난 손님이 단골이 될 확률

@@ -45,8 +45,8 @@ func _process(delta: float) -> void:
 	_drain_t = maxf(0.0, _drain_t - delta)
 	if _rumble_t <= 0.0:
 		_heat.a = maxf(0.0, _heat.a - delta * 1.5)
-	if rules and str(rules.stock) != _sig:
-		_sig = str(rules.stock)
+	if rules and str(rules.stock) + str(rules.decoys) != _sig:
+		_sig = str(rules.stock) + str(rules.decoys)
 		_layout()
 	queue_redraw()
 
@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 ## 공 자리: 좋은 등급이 위로. 꾸밈 랜덤(시드 고정)으로 통 안에 흩는다.
 func _layout() -> void:
 	_balls.clear()
-	var items: Array = rules.stock.duplicate()
+	var items: Array = rules.stock.duplicate() + rules.decoys.duplicate()   # 모형도 똑같이 보인다
 	items.sort_custom(func(a: StringName, b: StringName) -> bool: return (rules.prizes[a] as PrizeData).grade < (rules.prizes[b] as PrizeData).grade)
 	var r := RandomNumberGenerator.new()
 	r.seed = 11
